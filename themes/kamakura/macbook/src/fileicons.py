@@ -1,11 +1,12 @@
 """Draws the VS Code file icon theme into vscode/icons.  usage: python3 src/fileicons.py   (then: theme build && theme on code)"""
 import json, pathlib, re, shutil
+from eyes import ratio, rgb
 root = pathlib.Path(__file__).resolve().parent.parent
 out = root / "vscode/icons"
 
 # name: (on the dark theme, on the light theme)
-C = dict(green=("#4FA37C", "#2F7D5B"), yellow=("#F0A530", "#A86A08"), red=("#E5695B", "#CF4A3C"), blue=("#6E93D6", "#3F62A6"), sky=("#8FC1DA", "#357F96"),
-         sage=("#9CC48B", "#5C7C4D"), blush=("#EFC4B2", "#AD6A57"), brick=("#CB735C", "#A9523F"), paper=("#F4E6BC", "#857450"), grey=("#8A93AD", "#7A756B"), orange=("#F2A97E", "#B8592E"))
+C = dict(green=("#5B9C7A", "#3A7B5B"), yellow=("#D7AB5E", "#9F7028"), red=("#D1766E", "#AF574D"), blue=("#7594CD", "#46659E"), sky=("#8EBED5", "#417E92"),
+         sage=("#9BBF8E", "#5E7B52"), blush=("#E3BCAD", "#A76C5C"), brick=("#BB7160", "#9D5544"), paper=("#DBD1B0", "#857450"), grey=("#8A93AD", "#7A756B"), orange=("#E2A27C", "#AC613C"))
 CUT = ("#0A0E19", "#F8F1E3")   # details cut out of a shape
 
 PAGE = '<path fill="{c}" d="M5 1.5h9.5L20 7v13.5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-17a2 2 0 0 1 2-2z"/><path fill="{k}" opacity=".45" d="M14.5 1.5 20 7h-5.5z"/>'
@@ -68,7 +69,7 @@ FOLDERS = {
 }
 
 def folder(color, band, is_open, i):
-    c, k, cream = C[color][i], CUT[i], ("#F4E6BC", "#FFF9EA")[i]
+    c, k, cream = C[color][i], CUT[i], (C["paper"][0], "#FFF9EA")[i]
     if color == "paper": cream = C["green"][i]
     front = "M4.200 9.500h18.300a1 1 0 0 1 .97 1.260l-2.300 8.900A1.800 1.800 0 0 1 19.400 21H3.200a1.500 1.500 0 0 1-1.450-1.900l2.450-9.600z" if is_open else "M1.500 8.500h21v10.700A1.800 1.800 0 0 1 20.700 21H3.300a1.800 1.800 0 0 1-1.800-1.800z"
     y, h = 12.6, 3.6
@@ -78,14 +79,10 @@ def folder(color, band, is_open, i):
     return s + "</g>"
 
 def svg(body, box="-1 -1 26 26"): return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{box}">{body}</svg>'
-def lum(h):
-    v = [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]; v = [x / 12.92 if x <= .03928 else ((x + .055) / 1.055) ** 2.4 for x in v]
-    return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]
 for name, pair in C.items():
     for color, theme in zip(pair, ("night", "day")):
         bg = json.loads((root / f"vscode/themes/{theme}.json").read_text())["colors"]["sideBar.background"]
-        a, b = sorted((lum(color), lum(bg)), reverse=True)
-        assert (a + .05) / (b + .05) >= 3, f"{name} is too faint on the {theme} side bar"
+        assert ratio(rgb(color), rgb(bg)) >= 3, f"{name} is too faint on the {theme} side bar"
 
 shutil.rmtree(out, ignore_errors=True); out.mkdir(parents=True)
 theme = {"hidesExplorerArrows": False, "iconDefinitions": {}, "file": "file", "folder": "folder", "folderExpanded": "folder-open", "fileExtensions": {}, "fileNames": {}, "languageIds": LANGS, "folderNames": {}, "folderNamesExpanded": {}}

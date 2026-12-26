@@ -148,7 +148,9 @@ done < colours.txt
 (cd macbook && python3 src/fileicons.py)
 ```
 
-VS Code's dark backgrounds are separate shades. Adjust them by eye in `macbook/vscode/themes/night.json`, and keep them very dark.
+VS Code has softer versions of these colours, because you look at them all day (dark theme / light theme): bars `214635` / `BCCFBF`, buttons `28654A` / `29694D`, lamp `E7B460` / `AA7323`, badges `903D36` / `9B443D`. Give those a pair in `colours.txt` too. The colours of the file icons are at the top of `macbook/src/fileicons.py`. The dark backgrounds are separate shades in `macbook/vscode/themes/night.json`: keep them very dark.
+
+Then run `python3 macbook/src/eyes.py`. It scores the VS Code colours for how easy they are on the eyes and names the worst one on each line. Every line needs 90 or more.
 
 ### 5. Change what belongs to the old painting
 
@@ -279,6 +281,7 @@ Hold the Lock Screen > Customize, and pick a clock font and colour by hand. Its 
 - [ ] The launcher opens from its sign and from the painting, and closes on a click anywhere.
 - [ ] `./uninstall` with "All of it" puts everything back, and `./install harbor` brings it all on again.
 - [ ] After a change in `shared/`: `shared/check.zsh` says "all ok". It installs, switches and removes themes in a pretend home, in about half a minute.
+- [ ] `python3 themes/harbor/macbook/src/eyes.py` gives every line 90 or more.
 - [ ] Lock each phone and look at the real lock screen, not only the editor.
 - [ ] No old icons are left on the first home screen page, in the folders or in the Dock.
 - [ ] Commit and push to the private repo. The Android app file changes on every build, so skip it if nothing else changed.
@@ -290,7 +293,7 @@ Hold the Lock Screen > Customize, and pick a clock font and colour by hand. Its 
 Follow them for every theme unless you say otherwise.
 
 - Never move Desktop folders. The launcher only points at them.
-- Never change VS Code fonts or sizes. Its background stays very dark. It keeps its colours when you switch to a theme without its own.
+- Never change VS Code fonts or sizes. Its background stays very dark, and its colours stay soft on the eyes: `eyes.py` must pass. It keeps its colours when you switch to a theme without its own.
 - Icons go on the main folders and on the folders on your Desktop. Folders inside them stay plain for now, unless `shared/folders.txt` lists them.
 - The Dock stays visible. The launcher opens from a sign on the desktop, not a keyboard shortcut.
 - One place in four lights changes with a slow fade: no ring, no slide. Four different scenes change at once.
