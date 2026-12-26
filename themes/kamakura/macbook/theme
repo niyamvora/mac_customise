@@ -76,12 +76,14 @@ off-desktop() { defaults delete com.apple.finder CreateDesktop 2>/dev/null || tr
 on-code() {
   [[ -x $code ]] || { stuck=1; echo "code: VS Code not found, skipped"; return 0 }
   [[ -s $settings ]] || { mkdir -p ${settings:h}; print '{\n}' > $settings }
-  local old_theme="$(code_get workbench.colorTheme)" old_icons="$(code_get workbench.iconTheme)" have=~/.vscode/extensions/local.tanaka-$(plutil -extract version raw vscode/package.json)
+  local old_theme="$(code_get workbench.colorTheme)" old_icons="$(code_get workbench.iconTheme)" have=~/.vscode/extensions/local.tanaka-$(plutil -extract version raw vscode/package.json) list=~/.vscode/extensions/extensions.json
   [[ $old_theme == Tanaka* || -z $old_theme ]] || print -r -- $old_theme > $data/previous-code-theme
   [[ $old_icons == tanaka* || -z $old_icons ]] || print -r -- $old_icons > $data/previous-code-icons
-  if ! { diff -rq vscode/themes $have/themes && diff -rq vscode/icons $have/icons } >/dev/null 2>&1; then
+  if ! { grep -q "\"${have:t}\"" $list && diff -rq vscode/themes $have/themes && diff -rq vscode/icons $have/icons } >/dev/null 2>&1; then
     cp $settings $data/settings.json.backup
-    "$code" --install-extension build/tanaka.vsix --force >/dev/null 2>&1; sleep 4   # VS Code drops the theme setting while an extension is swapped
+    # an open window keeps the colours it has until they are gone, so they go first. VS Code drops the theme setting meanwhile
+    ! grep -q '"local.tanaka-[0-9]' $list 2>/dev/null || { "$code" --uninstall-extension local.tanaka >/dev/null 2>&1 || true; sleep 3 }
+    "$code" --install-extension build/tanaka.vsix --force >/dev/null 2>&1; sleep 4
   fi
   [[ $old_theme == "Tanaka Day" ]] || old_theme="Tanaka Midnight"   # keep Tanaka Day if that is what you picked
   code_set workbench.colorTheme $old_theme; code_set workbench.iconTheme tanaka-icons
@@ -92,13 +94,16 @@ off-code() {
   code_back workbench.colorTheme $data/previous-code-theme; code_back workbench.iconTheme $data/previous-code-icons
   echo "code: as before"
 }
+terminal_forget() { [[ "$(defaults read com.apple.Terminal 'Window Settings' 2>/dev/null)" != *'name = Tanaka;'* ]] || osascript -e 'tell application "Terminal" to delete settings set "Tanaka"' >/dev/null 2>&1 || true }
 on-terminal() {
   local now="$(defaults read com.apple.Terminal 'Default Window Settings')"
   [[ $now == Tanaka ]] || print -r -- $now > $data/previous-terminal
-  # importing a profile always opens a window, so do it once and close that window
-  if [[ $(osascript -e 'tell application "Terminal" to exists settings set "Tanaka"') == false ]]; then
-    open -g build/Tanaka.terminal; sleep 2
+  # importing a profile always opens a window, so only when it is missing or its colours have changed, and close that window
+  if ! cmp -s build/Tanaka.terminal $data/Tanaka.terminal || [[ $(osascript -e 'tell application "Terminal" to exists settings set "Tanaka"') == false ]]; then
+    [[ $now != Tanaka || ! -s $data/previous-terminal ]] || terminal_default "$(<$data/previous-terminal)"
+    terminal_forget; open -g build/Tanaka.terminal; sleep 2
     osascript -e 'tell application "Terminal" to close (every window whose name of current settings of selected tab is "Tanaka" and busy of selected tab is false)' >/dev/null || true
+    cp build/Tanaka.terminal $data/
   fi
   terminal_default Tanaka; echo "terminal: on for new windows"
 }
@@ -109,7 +114,7 @@ off-terminal() {
 leftovers() {   # kept so far, so that switching back finds everything as it was
   local extension=(~/.vscode/extensions/local.tanaka-*(N))
   (( ! $#extension )) || { sleep 2; "$code" --uninstall-extension local.tanaka >/dev/null 2>&1 || true }   # VS Code needs a moment to leave the colours first
-  [[ "$(defaults read com.apple.Terminal 'Window Settings' 2>/dev/null)" != *'name = Tanaka;'* ]] || osascript -e 'tell application "Terminal" to delete settings set "Tanaka"' >/dev/null 2>&1 || true
+  terminal_forget
 }
 
 source ../../../shared/theme.zsh

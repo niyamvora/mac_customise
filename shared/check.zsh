@@ -28,6 +28,7 @@ case ${0:t} in
   wallpaper) if [[ $1 == set ]]; then print -rn -- $2 > $CHECK/picture; else cat $CHECK/picture; fi ;;
   sudo) [[ $REFUSE != password ]] || exit 1; [[ $1 != -n || $2 == -v ]] || { shift; SUDO_UID=$UID exec "$@" } ;;
   getconf) echo $CHECK/cache/ ;;
+  sleep) (( $1 < 10 )) || exec /bin/sleep $1 ;;   # short ones wait for the real apps, long ones hold back a loop
   code) case $1 in --install-extension) mkdir -p $HOME/.vscode/extensions/local.$2:t:r-1.0.0 ;; --uninstall-extension) rm -r $HOME/.vscode/extensions/$2-1.0.0 ;; esac ;;
   defaults) case $3 in "Default Window Settings") cat $CHECK/profile ;; "Window Settings") echo "name = Tanaka; name = Harbor;" ;; esac ;;
   osascript) if [[ "$*" == *exists* ]]; then echo true; elif [[ "$*" == *"default settings"* ]]; then print -rn -- $@[-1] > $CHECK/profile; fi ;;
@@ -35,7 +36,7 @@ esac
 exit 0
 E
 chmod +x $CHECK/bin/stub
-for c in wallpaper sudo getconf defaults osascript killall launchctl open; do ln -s stub $CHECK/bin/$c; done
+for c in wallpaper sudo getconf defaults osascript killall launchctl open sleep; do ln -s stub $CHECK/bin/$c; done
 path=($CHECK/bin $path)
 print -rn -- $CHECK/before.png > $CHECK/picture; touch $CHECK/before.png; print -rn Basic > $CHECK/profile
 
@@ -68,11 +69,13 @@ fresh)
   ok "uninstall all puts everything back and leaves nothing" 'print all | remove && clean' ;;
 switch)
   ok "kamakura goes on" 'run kamakura && themed && [[ -d $HOME/Applications/Tanaka.app && $(<$CHECK/profile) == Tanaka ]] && grep -q "Tanaka Midnight" $settings'
+  ok "Terminal takes changed colours, and otherwise opens no window" 't=$here/themes/kamakura/macbook; : > $CHECK/log; $t/theme on terminal >> $CHECK/out 2>&1 && ! grep -q "^open" $CHECK/log && print >> $t/build/Tanaka.terminal && $t/theme on terminal >> $CHECK/out 2>&1 && grep -q "^open .*Tanaka.terminal" $CHECK/log && [[ $(<$CHECK/profile) == Tanaka ]]'
   ok "kamkhoi takes over" 'run kamkhoi && themed && [[ $(<$state/on/apps) == kamkhoi && $(print $HOME/Applications/*.app(:t)) == Kamkhoi.app && $(<$CHECK/profile) == Basic ]]'
+  ok "VS Code's colours are easy on the eyes" 'python3 $here/themes/kamakura/macbook/src/eyes.py >> $CHECK/out'
   ok "VS Code keeps its colours" 'grep -q "Tanaka Midnight" $settings && [[ $(<$state/on/code) == kamakura ]]'
   ok "uninstall takes only VS Code off" 'remove code && themed && cmp -s $settings $CHECK/settings && ! grep -q "no such file" $CHECK/out'
   ok "without the password, that app stays on the list" '! REFUSE=password remove all && [[ $(print $state/on/*(:t)) == apps && -f "$CHECK/Applications/Google Chrome.app$icon" && ! -e "$CHECK/Applications/Not In The List.app$icon" ]]'
-  ok "with it, everything is back and nothing is left" 'remove all && clean && grep -q "delete settings set" $CHECK/log'
+  ok "with it, everything is back and nothing is left" ': > $CHECK/log; remove all && clean && grep -q "delete settings set" $CHECK/log'
   print '{\n  "workbench.iconTheme": null\n}' > $settings; cp $settings $CHECK/settings
   ok "file icons that were switched off are off again afterwards" '$here/themes/kamakura/macbook/theme on code >> $CHECK/out 2>&1 && grep -q "\"tanaka-icons\"" $settings && ! grep -q null $settings && remove code && clean' ;;
 copy)   # a new theme made the way PLAYBOOK.md says
