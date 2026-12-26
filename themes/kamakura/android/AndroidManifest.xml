@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.kamakura.icons" android:versionCode="2" android:versionName="1.1">
+    <uses-sdk android:minSdkVersion="31" android:targetSdkVersion="36" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <queries><package android:name="com.samsung.android.themedesigner" /></queries>
+    <application android:label="Kamakura Icons" android:icon="@drawable/pack_icon" android:theme="@android:style/Theme.DeviceDefault.DayNight" android:allowBackup="false">
+        <activity android:name=".Main" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+            <!-- how Theme Park and launchers find icon packs -->
+            <intent-filter>
+                <action android:name="org.adw.launcher.THEMES" />
+                <action android:name="com.gau.go.launcherex.theme" />
+                <action android:name="com.sonymobile.home.ICON_PACK" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="com.anddoes.launcher.THEME" /><category android:name="com.teslacoilsw.launcher.THEME" /></intent-filter>
+            <intent-filter><action android:name="com.novalauncher.THEME" /><category android:name="com.novalauncher.category.CUSTOM_ICON_PICKER" /></intent-filter>
+        </activity>
+        <receiver android:name=".Widget$Clock" android:label="@string/w_clock" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_clock" />
+        </receiver>
+        <receiver android:name=".Widget$Tram" android:label="@string/w_tram" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_tram" />
+        </receiver>
+        <receiver android:name=".Widget$Month" android:label="@string/w_month" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_month" />
+        </receiver>
+        <receiver android:name=".Widget$Weather" android:label="@string/w_weather" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_weather" />
+        </receiver>
+    </application>
+</manifest>

@@ -1,0 +1,55 @@
+# app name | colour | glyph (file in glyphs/, "text:XY", or an SF Symbol name) | can label
+# colours: green forest cream paper yellow red blue sky sage blush brick grey night ink
+# Rows with a can label are stocked in the vending machine, six to a shelf, in this order.
+# Apple's own apps cannot be re-iconed (macOS locks them) but can still have a can.
+Google Chrome                  | yellow | googlechrome         | Chrome
+Firefox                        | red    | firefoxbrowser       | Firefox
+Aside                          | blush  | aside                | Aside
+WhatsApp                       | green  | whatsapp             | WhatsApp
+Telegram Lite                  | sky    | telegram             | Telegram
+Zoho Mail - Desktop            | red    | envelope.fill        | Mail
+Visual Studio Code             | blue   | visualstudiocode     | VS Code
+Terminal                       | ink    | text:>_              | Terminal
+ChatGPT                        | cream  | openai               | ChatGPT
+Notion                         | paper  | notion               | Notion
+Android Studio                 | sage   | androidstudio        | Android
+Xcode-26.6.0                   | night  | xcode                | Xcode
+VLC                            | yellow | vlcmediaplayer       | VLC
+Audacity 4                     | night  | audacity             | Audacity
+Preview                        | sage   | photo.on.rectangle   | Preview
+1Password                      | blue   | 1password            | 1Password
+Surfshark                      | sky    | surfshark            | Surfshark
+System Settings                | grey   | gearshape.fill       | Settings
+# --- icon only, not in the machine
+1Password for Safari           | sky    | 1password
+AnyDesk                        | red    | anydesk
+CapCut                         | paper  | scissors
+DBeaver                        | brick  | dbeaver
+Flairy                         | blush  | wand.and.stars
+Ghostery AdBlocker for Privacy | sky    | ghostery
+Google Docs                    | blue   | googledocs
+Google Drive                   | cream  | googledrive
+Google Sheets                  | green  | googlesheets
+Google Slides                  | yellow | googleslides
+ILoveNotch                     | ink    | heart.fill
+iMovie                         | night  | star.fill
+LarkSuite                      | sky    | bird.fill
+LocalSend                      | sage   | localsend
+Microsoft Excel                | forest | microsoftexcel
+Microsoft Word                 | blue   | microsoftword
+Muse Hub                       | yellow | tuningfork
+NetSpeed                       | sage   | arrow.up.arrow.down
+OBS                            | ink    | obsstudio
+OneDrive                       | sky    | microsoftonedrive
+Pages Creator Studio           | brick  | pencil.and.outline
+qbittorrent                    | blue   | qbittorrent
+Recordly                       | red    | record.circle
+RustDesk                       | grey   | rustdesk
+Search                         | cream  | magnifyingglass
+SF Symbols Beta                | grey   | square.on.circle
+Spotify                        | green  | spotify
+T3 Code (Beta)                 | ink    | text:T3
+TestFlight                     | blue   | airplane.departure
+TokenMonitor                   | brick  | chart.bar.fill
+Vorssaint                      | night  | text:V
+Zalo                           | paper  | zalo

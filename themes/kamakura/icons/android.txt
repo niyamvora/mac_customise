@@ -1,0 +1,295 @@
+# component | app name | colour | glyph (file in glyphs/, or text:XY). Same colours as mac.txt
+# To add an app: adb shell cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER
+ai.perplexity.app.android/ai.perplexity.app.android.ui.main.MainActivity | Perplexity | ink | perplexity
+ai.unikon.app.unikon/ai.unikon.app.unikon.MainActivity | Unikon.ai | night | text:U
+app.enigma.messenger/com.enigma.app.MainActivity | Enigma | brick | ph-keyboard
+app.qurli.android/com.soulplatform.pure.screen.main.MainActivity | Qurli | yellow | text:Q
+cards.scapia.android/cards.scapia.cards.MainActivity | Scapia | brick | ph-suitcase-rolling
+co.hinge.app/co.hinge.app.ui.AppActivity | Hinge | paper | text:H
+com.FENIX.Onlyfans.mobile/com.FENIX.Onlyfans.mobile.Activities.ActivitySplash | OnlyFans | sky | onlyfans
+com.Slack/slack.app.HomeActivity | Slack | paper | slack
+com.Splitwise.SplitwiseMobile/com.Splitwise.SplitwiseMobile.views.SplitwiseSplashScreen | Splitwise | sage | ph-receipt
+com.adanione.android/com.adani_airport_mobile.MainActivity | Adani OneApp | cream | text:a
+com.agoda.mobile.consumer/com.agoda.mobile.consumer.screens.splash.AppLauncherActivity | Agoda | paper | ph-bed
+com.airbnb.android/com.airbnb.android.feat.splashscreen.SplashScreenActivity | Airbnb | red | airbnb
+com.alibaba.aliexpresshd/com.aliexpress.app.FirstActivity | AliExpress | red | aliexpress
+com.alibaba.icbu.app.aliexpress.seller/com.aliexpress.app.SplashActivity | Aliexpress Seller | yellow | aliexpress
+com.alibaba.intl.android.apps.poseidon/com.alibaba.intl.android.apps.poseidon.app.activity.ActivityMainMaterial | Alibaba.com | yellow | alibabadotcom
+com.alibaba.wireless/com.alibaba.wireless.launch.LauncherActivity | 1688 | yellow | text:1688
+com.alldocumentreader.office.viewer.filesreader/com.alldocumentreader.office.viewer.filesreader.activities.RouterScreen | Docx Reader | blue | ph-file-doc
+com.android.chrome/com.google.android.apps.chrome.Main | Chrome | yellow | googlechrome
+com.android.settings/com.android.settings.Settings | Settings | grey | ph-gear-six
+com.android.stk/com.android.stk.StkLauncherActivity | Airtel Services | sky | ph-sim-card
+com.android.vending/com.android.vending.AssetBrowserActivity | Play Store | cream | googleplay
+com.anthropic.claude/com.anthropic.claude.mainactivity.MainActivity | Claude | brick | claude
+com.application.zomato.district/com.application.zomato.gooutandroid.MainActivity | District | night | ph-ticket
+com.application.zomato/com.application.zomato.gold | Zomato | red | zomato
+com.aratai.chat/com.arattai.home.presentation.ui.HomeActivity | Arattai | yellow | ph-chats
+com.astrotalk/com.astrotalk.activities.SplashActivity | Astrotalk | yellow | ph-sun
+com.ausmallfinancebank.amb/com.mobileapp.MainActivity | AU 0101 | night | text:AU
+com.autoreservenative/com.autoreservenative.MainActivity | AutoReserve | cream | ph-calendar-check
+com.axis.login/com.axis.login.MainActivity | Axis Trader | brick | ph-chart-line-up
+com.axis.mobile/com.axis.mobile.MainActivity | Axis Mobile | brick | axisbank
+com.axisdirect.invest/com.axisdirect.invest.presentation.InitialActivity | Axis Investor | brick | ph-coins
+com.bd.nproject/com.bytedance.nproject.app.MainActivity | Lemon8 | yellow | text:L8
+com.beeasy.toppay/com.airpay.login.integration.splash.SplashActivity | ShopeePay | yellow | ph-wallet
+com.bigbasket.mobileapp/com.bigbasket.mobileapp.activity.SplashActivityDefault | bigbasket | sage | bigbasket
+com.bob.fe/com.bob.fe.MainActivity | BOBCARD | brick | ph-credit-card
+com.booking/com.booking.startup.HomeActivity | Booking.com | blue | bookingdotcom
+com.borderless/com.borderless.MainActivity | BPCNow | ink | ph-currency-circle-dollar
+com.bsbportal.music/com.bsbportal.music.v2.features.main.ui.HomeActivity | Wynk Music | red | ph-vinyl-record
+com.bstar.intl/tv.danmaku.bili.MainActivityV2 | BiliBili | sky | bilibili
+com.bt.bms/com.movie.bms.splashscreen.SplashScreenActivity | BookMyShow | red | bookmyshow
+com.bumble.app/com.bumble.app.ui.launcher.BumbleLauncherActivity | Bumble | yellow | ph-hexagon
+com.canva.editor/com.canva.app.editor.splash.SplashActivity | Canva | sky | canva
+com.celibate.app/com.celibate.app.MainActivity | Celibate | blush | ph-hand-heart
+com.cgv.cinema.vn/com.cgv.cinema.vn.ui.SplashScreen | CGV Cinemas | red | ph-film-strip
+com.chahal.kujicam/com.ginnypix.kujicam.main.SplashActivity | Dazz Cam | ink | ph-aperture
+com.cheq.retail/com.cheq.retail.ui.splash.SplashActivity | CheQ | sage | ph-check-circle
+com.creditcard.onecard/com.creditcard.onecard.MainActivity | OneCard | ink | text:1
+com.csam.icici.bank.imobile/com.icici.v3.activation.presentation.welcome.activity.WelcomeActivity | iMobile | brick | icicibank
+com.darkhorsestocks.app/com.darkhorsestocks.app.MainActivity | Darkhorse | night | ph-horse
+com.digilocker.android/in.gov.digilocker.views.mainactivity.SplashScreenActivity | Digilocker | blue | ph-file-lock
+com.discord/com.discord.main.MainDefault | Discord | blue | discord
+com.divum.MoneyControl/com.moneycontrol.handheld.SplashActivity.PRO | Moneycontrol PRO | ink | text:m
+com.dreamplug.androidapp/com.dreamplug.androidapp.CredFlutterActivity | CRED | ink | ph-shield-chevron
+com.dsp.invest/com.dsp.invest.MainActivity | DSP Mutual Fund | night | text:DSP
+com.dubox.drive/com.dubox.drive.ui.Logo0LauncherActivity | TeraBox | blue | ph-cloud-arrow-down
+com.duolingo/com.duolingo.app.InactiveBlobFishLauncher | Duolingo | green | duolingo
+com.easydiner/com.appstreet.eazydiner.activity.SplashActivity | EazyDiner | red | ph-fork-knife
+com.einnovation.temu/com.baogong.splash.activity.MainFrameActivity | Temu | yellow | ph-shopping-bag-open
+com.epifi.paisa/com.epifi.paisa.MainActivityAliasDefault | Fi | sage | fi
+com.equitas.elevate/com.equitas.elevate.MainActivity | Equitas 2.0 | night | text:e
+com.et.market/com.et.market.activities.Splash | ET Markets | blue | text:ET
+com.expedia.bookings/com.expedia.bookings.activity.SearchActivity | Expedia | yellow | expedia
+com.facebook.adsmanager/com.facebook.adsmanager.AdsManagerLoginActivity | Meta ads | sky | meta
+com.facebook.katana/com.facebook.katana.LoginActivity | Facebook | blue | facebook
+com.facebook.orca/com.facebook.orca.auth.StartScreenActivity | Messenger | sky | messenger
+com.facebook.pages.app/com.facebook.pages.app.auth.PagesManagerLoginActivity | Business Suite | night | meta
+com.finception.finshots.android/com.finception.finshots.android.MainActivity | Finshots | sage | ph-coffee
+com.fleapo.let_socialise/com.let_socialise.MainActivity | Let's Socialise | cream | ph-champagne
+com.fusionmedia.investing/com.fusionmedia.investing.feature.splash.screen.ui.StartActivity | Investing.com | ink | ph-trend-up
+com.fyers.trader/com.fyers.trader.MainActivity | FYERS | blue | text:F
+com.gaana/com.gaana.SplashScreenActivity | Gaana | red | ph-headphones
+com.getpure.pure/com.soulplatform.pure.screen.main.MainActivity | Pure | blush | ph-mask-happy
+com.getyourguide.android/com.getyourguide.InitDumpActivity | GetYourGuide | red | ph-map-trifold
+com.github.android/com.github.android.main.MainActivity | GitHub | ink | github
+com.godbtech.reliancemf/com.godbtech.reliancemf.SecurityGateActivity | Nippon India Mutual Fund | red | text:N
+com.godigit.digit/com.godigit.digit.SplashActivity | Digit Insurance | ink | ph-umbrella
+com.gomothegom.olympia/com.gomothegom.olympia.activities.MainActivity | Olympia Icon Pack | blush | ph-palette
+com.google.android.apps.adm/com.google.android.apps.adm.activities.MainActivity | Find Hub | paper | ph-crosshair
+com.google.android.apps.adwords/com.google.android.apps.adwords.InitialLoadingActivity | Google Ads | cream | googleads
+com.google.android.apps.authenticator2/com.google.android.apps.authenticator2.main.MainActivity | Authenticator | grey | googleauthenticator
+com.google.android.apps.bard/com.google.android.apps.bard.shellapp.BardEntryPointActivity | Gemini | sky | googlegemini
+com.google.android.apps.books/com.google.android.apps.books.app.BooksActivity | Play Books | blue | ph-book-bookmark
+com.google.android.apps.docs.editors.docs/com.google.android.apps.docs.app.NewMainProxyActivity | Docs | blue | googledocs
+com.google.android.apps.docs.editors.sheets/com.google.android.apps.docs.app.NewMainProxyActivity | Sheets | green | googlesheets
+com.google.android.apps.docs/com.google.android.apps.docs.app.NewMainProxyActivity | Drive | cream | googledrive
+com.google.android.apps.dynamite/com.google.android.apps.dynamite.startup.StartUpActivity | Chat | green | googlechat
+com.google.android.apps.googleassistant/com.google.android.apps.googleassistant.AssistantActivity | Assistant | paper | googleassistant
+com.google.android.apps.maps/com.google.android.maps.MapsActivity | Maps | sage | googlemaps
+com.google.android.apps.messaging/com.google.android.apps.messaging.ui.ConversationListActivity | Messages | blue | googlemessages
+com.google.android.apps.nbu.files/com.google.android.apps.nbu.files.home.HomeActivity | Files | sky | ph-folder-open
+com.google.android.apps.nbu.paisa.merchant/com.google.nbu.paisa.flutter.manzana.app.LauncherActivity | GPay Business | blue | ph-storefront
+com.google.android.apps.nbu.paisa.user/com.google.nbu.paisa.flutter.gpay.app.LauncherActivity | GPay | paper | googlepay
+com.google.android.apps.paidtasks/com.google.android.apps.paidtasks.activity.LaunchActivity | Rewards | blue | ph-trophy
+com.google.android.apps.photos/com.google.android.apps.photos.home.HomeActivity | Photos | cream | googlephotos
+com.google.android.apps.playconsole/com.google.android.apps.play.console.mobile.MainActivity | Play Console | sky | ph-rocket-launch
+com.google.android.apps.subscriptions.red/com.google.android.apps.subscriptions.red.LauncherActivity | Google One | paper | text:1
+com.google.android.apps.tachyon/com.google.android.apps.tachyon.MainActivity | Meet | yellow | googlemeet
+com.google.android.apps.tasks/com.google.android.apps.tasks.ui.TaskListsActivity | Tasks | blue | googletasks
+com.google.android.apps.translate/com.google.android.apps.translate.TranslateActivity | Translate | sky | googletranslate
+com.google.android.apps.walletnfcrel/com.google.commerce.tapandpay.android.wallet.WalletActivity | Wallet | green | ph-wallet
+com.google.android.apps.youtube.creator/com.google.android.apps.youtube.creator.main.MainActivity | YT Studio | red | youtubestudio
+com.google.android.apps.youtube.music/com.google.android.apps.youtube.music.activities.MusicActivity | YT Music | blush | youtubemusic
+com.google.android.gm/com.google.android.gm.ConversationListActivityGmail | Gmail | paper | gmail
+com.google.android.googlequicksearchbox/com.google.android.googlequicksearchbox.SearchActivity | Google | cream | google
+com.google.android.keep/com.google.android.keep.activities.BrowseActivity | Keep Notes | yellow | googlekeep
+com.google.android.videos/com.google.android.videos.GoogleTvEntryPoint | Google TV | night | googletv
+com.google.android.youtube/com.google.android.youtube.app.honeycomb.Shell$HomeActivity | YouTube | red | youtube
+com.grabtaxi.passenger/com.grab.pax.newface.common.alias.DefaultLauncherAlias | Grab | green | grab
+com.grofers.customerapp/com.grofers.customerapp.DEFAULT | Blinkit | yellow | ph-basket
+com.gsm.customer/com.gsm.customer.ui.splash.SplashActivity | Green SM | sky | ph-taxi
+com.hcceg.veg.compassionfree/com.sisow.hcvg.healthydiningguide.app.splash.ui.SplashScreenActivity | HappyCow | sage | happycow
+com.hindistickers.stickerapp/com.hindistickers.stickerapp.EntryActivity | Hindi Stickers Funny WASticker | green | ph-sticker
+com.hostelworld.app/com.hostelworld.app.features.launcher.view.LauncherActivity | Hostelworld | brick | ph-backpack
+com.idea.backup.smscontacts/com.idea.backup.smscontacts.SplashActivity | Super Backup | sage | ph-hard-drive
+com.idfcfirstbank.optimus/com.idfcfirstbank.optimus.MainActivity | IDFC FIRST Bank | brick | ph-bank
+com.indiabonds.mobile/com.indiabonds.mobile.MainActivity | IndiaBonds | paper | ph-certificate
+com.inkitt.android.hermione/com.inkitt.android.hermione.MainActivity | Inkitt | ink | ph-book-open
+com.instagram.android/com.instagram.android.activity.MainTabActivity | Instagram | blush | instagram
+com.instagram.barcelona/com.instagram.barcelona.mainactivity.BarcelonaActivity | Threads | ink | threads
+com.istarix.aqua/com.istarix.aqua.ui.splash.SplashActivity | AQ-Connect | blue | ph-washing-machine
+com.jetpack.android/org.wordpress.android.ui.WPLaunchActivity | Jetpack | green | ph-lightning
+com.jio.jioplay.tv/com.jio.jioplay.tv.AppLogo | JioTV | brick | ph-television-simple
+com.jio.myjio/com.jio.myjio.dashboard.activities.SplashActivity | MyJio | red | jio
+com.jndapp.adaptive.gem.iconpack/com.jndapp.adaptive.gem.iconpack.MainActivity | Gem Icons | blush | ph-diamonds-four
+com.jndapp.cartoon.crayon.iconpack/com.jndapp.cartoon.crayon.iconpack.MainActivity | Crayon | yellow | ph-pencil
+com.kakaku.tabelog.tourists/com.kakaku.tabelog.tourists.MainActivity | Tabelog | cream | tabelog
+com.kakao.talk/com.kakao.talk.activity.SplashActivity | KakaoTalk | yellow | kakaotalk
+com.ketchapp.stickhero/com.unity3d.player.UnityPlayerActivity | Stick Hero | paper | ph-sword
+com.klook/com.klooklib.MainActivity | Klook | yellow | klook
+com.komine.stampquest/com.komine.stampquest.MainActivity | Stamp Quest | cream | ph-stamp
+com.lemon.lvoverseas/com.vega.main.MainActivity | CapCut | paper | ph-scissors
+com.linkedin.android/com.linkedin.android.authenticator.LaunchActivityDefault | LinkedIn | blue | linkedin
+com.locket.Locket/com.locket.Locket.MainActivity | Locket | yellow | ph-heart
+com.meesho.supply/com.meesho.supply.default | Meesho | brick | ph-handbag
+com.microsoft.office.excel/com.microsoft.office.apphost.LaunchActivity | Excel | forest | microsoftexcel
+com.microsoft.office.officehubrow/com.microsoft.office.officesuite.OfficeSuiteActivity | Copilot | sky | ph-sparkle
+com.microsoft.office.outlook/com.microsoft.office.outlook.MainActivity | Outlook | blue | microsoftoutlook
+com.microsoft.skydrive/com.microsoft.skydrive.MainActivity | OneDrive | sky | microsoftonedrive
+com.microsoft.teams/com.microsoft.skype.teams.Launcher | Teams | night | microsoftteams
+com.mservice.momotransfer/vn.momo.platform.entry.MainActivity | MoMo | blush | text:mo
+com.mventus.selfcare.activity/com.mventus.selfcare.activity.MainActivityic_launcher | Vi App | red | text:Vi
+com.mxtech.videoplayer.ad/com.mxtech.videoplayer.ad.ActivityWelcomeMX | MX Player | blue | ph-play
+com.myairtelapp/com.myairtelapp.home.views.activities.SplashScreenActivityAlias | Airtel | red | airtel
+com.mygalaxy/com.mygalaxy.views.activity.SplashScreenActivity | My Galaxy | night | ph-spiral
+com.myntra.android/com.myntra.android.activities.react.ReactActivity | Myntra | blush | ph-coat-hanger
+com.netflix.mediaclient/com.netflix.mediaclient.ui.launch.UIWebViewActivity | Netflix | ink | netflix
+com.newchat.setlog/com.newchat.setlog.MainActivity | setlog | blush | ph-smiley
+com.nodeshaper.retromatic/com.nodeshaper.retromatic.activities.MainActivity | Retromatic Icon Pack | cream | text:R
+com.ojassoft.astrosage/com.ojassoft.astrosage.ui.act.ActAppSplash | AstroSage AI | yellow | ph-moon-stars
+com.olacabs.customer/com.olacabs.customer.ui.NewSplashActivity | Ola | ink | ph-car
+com.onepassword.android/com.onepassword.android.app.StartActivity | 1Password | blue | 1password
+com.openai.chatgpt/com.openai.chatgpt.MainActivity | ChatGPT | cream | openai
+com.paypal.android.p2pmobile/com.paypal.oslo.app.MainActivity | PayPal | night | paypal
+com.paytm.business/com.paytm.business.splash.SplashActivity | Paytm for Business | sky | ph-storefront
+com.peace.NfcReader/com.peace.NfcReader.LaunchActivity | IC Card Reader | sage | ph-contactless-payment
+com.phonepe.app.business/com.phonepe.app.business.MainActivity | PhonePe Business | green | phonepe
+com.phonepe.app/com.phonepe.app.launch.core.main.ui.MainActivity | PhonePe | night | phonepe
+com.piriform.ccleaner/com.avast.android.cleaner.activity.StartActivity | CCleaner | red | ccleaner
+com.popularapp.thirtydayfitnesschallenge/com.popularapp.thirtydayfitnesschallenge.revise.guide.splash.SplashActivity | 30 Day Fitness Challenge | forest | ph-barbell
+com.postpe.app/com.postpe.app.launcher_c5ea81e84916a2b4700526418325fab88c57ce02604ba1e1efa7b122953e1050 | BharatPe | paper | ph-qr-code
+com.producthuntmobile/com.producthuntmobile.ui.MainActivity | Product Hunt | red | producthunt
+com.quora.android/com.quora.android.components.activities.LauncherActivity | Quora | brick | quora
+com.rapido.passenger/com.rapido.passenger.DefaultAlias | Rapido | yellow | ph-motorcycle
+com.rarlab.rar/com.rarlab.rar.MainActivity | RAR | brick | ph-file-archive
+com.razorpay.payments.app/com.razorpay.payments.app.MainActivity | Razorpay | blue | razorpay
+com.reddit.frontpage/launcher.default | Reddit | red | reddit
+com.rediff.entmail.and/com.rediff.entmail.and.ui.splash.view.SplashActivity | Rediffmail Professional | cream | ph-envelope-open
+com.rediff.mail.and/com.rediff.entmail.and.MainActivity | Rediff | red | text:re
+com.reglobe.cashify/in.lego.app.MainActivityAliasDefault | Cashify | sage | ph-device-mobile
+com.rs.axis/com.rs.axis.MainActivity | Axis Direct RING (Old) | brick | ph-chart-line
+com.rsupport.rs.activity.rsupport.aas2/com.rsupport.rs.activity.edit.IntroActivity | Smart Tutor | blue | ph-headset
+com.samsung.android.app.cameraassistant/com.samsung.android.app.cameraassistant.MainActivity | Camera Assistant | sky | ph-sliders-horizontal
+com.samsung.android.app.contacts/com.samsung.android.contacts.contactslist.PeopleActivity | Contacts | red | ph-user
+com.samsung.android.app.find/com.samsung.android.app.find.MainActivity | Find | sky | ph-map-pin
+com.samsung.android.app.goodcatch/com.samsung.android.app.goodcatch.main.activity.MainActivity | Nice Catch | sage | ph-question-mark
+com.samsung.android.app.notes/com.samsung.android.app.notes.memolist.MemoListActivity | Notes | red | ph-note
+com.samsung.android.app.reminder/com.samsung.android.app.reminder.ui.LaunchMainActivity | Reminder | night | ph-bell-ringing
+com.samsung.android.app.sketchbook/com.samsung.android.app.sketchbook.application.DrawingActivity | Creative studio | blue | ph-paint-brush
+com.samsung.android.app.spage/com.samsung.android.app.spage.main.LauncherActivity | News | red | ph-newspaper
+com.samsung.android.app.tips/com.samsung.android.app.tips.TipsMainActivity | Tips | yellow | ph-lightbulb
+com.samsung.android.app.watchmanager/com.samsung.android.app.watchmanager.setupwizard.SetupWizardWelcomeActivity | Wearable | sky | ph-watch
+com.samsung.android.ardrawing/com.samsung.android.ardrawing.main.ShortcutActivity | AR Doodle | blush | ph-scribble-loop
+com.samsung.android.bixby.agent/com.samsung.android.bixby.assistanthome.AssistantHomeLauncherActivity | Bixby | blue | text:b
+com.samsung.android.calendar/com.samsung.android.app.calendar.activity.MainActivity | Calendar | paper | ph-calendar-dots
+com.samsung.android.dialer/com.samsung.android.dialer.DialtactsActivity | Phone | green | ph-phone
+com.samsung.android.game.gamehome/com.samsung.android.game.gamehome.app.MainActivity | Gaming Hub | night | ph-game-controller
+com.samsung.android.goodlock/com.samsung.android.goodlock.MainActivity | Good Lock | blush | ph-puzzle-piece
+com.samsung.android.keyscafe/com.samsung.android.keyscafe.main.ui.KeysCafeSplashActivity | Keys Cafe | sky | ph-keyboard
+com.samsung.android.oneconnect/com.samsung.android.oneconnect.ui.SCMainActivity | SmartThings | blue | smartthings
+com.samsung.android.pentastic/com.samsung.android.pentastic.settings.SettingsActivity | Pentastic | sage | ph-pen-nib
+com.samsung.android.samsungpass/com.samsung.android.samsungpass.launcher.EntryLauncher | Samsung Pass | blue | ph-fingerprint
+com.samsung.android.scloud/com.samsung.android.scloud.app.ui.splash.launcher | Cloud | sky | ph-cloud
+com.samsung.android.shealthmonitor/com.samsung.android.shealthmonitor.ui.activity.MainActivity | Health Monitor | blush | ph-heartbeat
+com.samsung.android.spay/com.samsung.android.spay.ui.SpayMainActivity | Wallet | night | ph-cardholder
+com.samsung.android.themedesigner/com.samsung.android.themedesigner.ui.view.SplashComposeActivity | Theme Park | yellow | ph-paint-roller
+com.samsung.android.tvplus/com.samsung.android.tvplus.MainActivity | TV | ink | ph-monitor-play
+com.samsung.android.voc/com.samsung.android.voc.LauncherActivity | Members | sky | ph-users-three
+com.samsung.ecomm.global.in/com.samsung.ecomm.global.shop_app.MainActivity | Samsung Shop | blue | ph-shopping-bag
+com.samsung.knox.securefolder/com.samsung.knox.securefolder.presentation.switcher.view.SecureFolderShortcutActivity | Secure Folder | night | ph-folder-lock
+com.samsung.sree/com.samsung.sree.ui.MainActivity | Global Goals | paper | ph-globe-hemisphere-east
+com.sbi.SBAnywhereCorporate/com.sbi.SBAnywhereCorporate.MainActivity | Yono Business SBI | night | ph-briefcase
+com.sbi.lotusintouch/com.sbi.lotusintouch.MainActivity | YONO SBI | sky | ph-keyhole
+com.screener.mobile/com.screener.mobile.LauncherActivity | Screener | forest | ph-chart-bar
+com.sec.android.app.camera/com.sec.android.app.camera.Camera | Camera | grey | ph-camera
+com.sec.android.app.clockpackage/com.sec.android.app.clockpackage.ClockPackage | Clock | paper | ph-clock
+com.sec.android.app.myfiles/com.sec.android.app.myfiles.ui.MainActivity | My Files | yellow | ph-folder
+com.sec.android.app.popupcalculator/com.sec.android.app.popupcalculator.Calculator | Calculator | sage | ph-calculator
+com.sec.android.app.samsungapps/com.sec.android.app.samsungapps.SamsungAppsMainActivity | Store | red | ph-bag
+com.sec.android.app.sbrowser/com.sec.android.app.sbrowser.SBrowserMainActivity | Browser | blue | ph-planet
+com.sec.android.app.shealth/com.samsung.android.app.shealth.home.HomeMainActivity | Health | sage | ph-person-simple-run
+com.sec.android.app.voicenote/com.sec.android.app.voicenote.main.VNMainActivity | Voice Recorder | red | ph-waveform
+com.sec.android.easyMover/com.sec.android.easyMover.ui.launch.LauncherActivity | Smart Switch | blue | ph-swap
+com.sec.android.gallery3d/com.samsung.android.gallery.app.activity.GalleryActivity | Gallery | blush | ph-flower
+com.sec.penup/com.sec.penup.ui.SplashActivity | PENUP | sky | ph-pencil-line
+com.shaadi.android/com.shaadi.android.feature.splash.SplashScreenActivity | Shaadi | red | ph-heart-straight
+com.shinobidata.app/com.shinobidata.app.MainActivity | ShinobiData | cream | text:情
+com.shopee.vn/com.shopee.app.biz.home.ui.home.HomeActivity | Shopee | red | shopee
+com.shorts.wave.drama/com.shorts.wave.drama.ui.activity.DramaSplashActivity | ShortsWave | night | ph-film-slate
+com.simplideliver.chat/com.simplideliver.chat.MainActivity | Chat | green | ph-chat-circle-dots
+com.smallcase.android/com.smallcase.android.MainActivity | smallcase | blue | ph-cube
+com.smartutils.smartfolder.airshare/com.smartisanos.smartfolder.aoa.MainActivity | HandShaker | sage | ph-handshake
+com.snapchat.android/com.snapchat.android.LandingPageActivity | Snapchat | yellow | snapchat
+com.snapwork.hdfc/com.snapwork.hdfc.launcher_d88b5c5194763f71a0b9000b2167d32df77bd19df2fb186232ee9b3ce115458a | HDFC Bank | paper | hdfcbank
+com.spotify.music/com.spotify.music.MainActivity | Spotify | green | spotify
+com.ss.android.ugc.trill/com.ss.android.ugc.aweme.splash.SplashActivity | TikTok | ink | tiktok
+com.storymatrix.drama/com.storymatrix.drama.activity.MainActivity | DramaBox | red | ph-popcorn
+com.stripe.android.dashboard/com.stripe.android.dashboard.MainActivity | Stripe | blue | stripe
+com.stt.android/com.stt.android.launcher.ProxyActivity | Sports Tracker | grey | ph-sneaker-move
+com.surfshark.vpnclient.android/com.surfshark.vpnclient.android.StartActivity | Surfshark | sky | surfshark
+com.suryoday.MB/com.suryoday.MB.MainActivity | Suryoday | night | ph-sun-horizon
+com.taobao.taobao/com.taobao.tao.welcome.Welcome | 淘宝 | yellow | taobao
+com.theporter.android.customerapp/com.theporter.android.customerapp.RootActivity | Porter | blue | ph-truck
+com.tinder/com.tinder.launch.internal.activities.LoginActivity | Tinder | red | tinder
+com.tpb.mb.gprsandroid/vn.tpb.launcher.ui.alias.SplashAliasDefault | TPBank Mobile | yellow | text:TP
+com.transferwise.android/com.transferwise.android.activity.SplashActivity | Wise | sage | wise
+com.tribab.tricount.android/com.bunq.tricount.android.ui.activity.LoadingTricountStartupInfoActivity | tricount | paper | text:tt
+com.tring.messenger/com.contusfly.screen.splash.MainActivity | Hike | sky | text:hi
+com.truecaller/com.truecaller.ui.TruecallerInit | Truecaller | blue | ph-phone-call
+com.twitter.android/com.x.android.main.MainActivity | X | ink | x
+com.ubercab/com.ubercab.presidio.app.core.root.RootActivity | Uber | ink | uber
+com.udemy.android/com.udemy.android.SplashActivity | Udemy | paper | udemy
+com.unitybank.app.mobilebanking/com.unitybank.app.mobilebanking.MainActivity | Unity | yellow | ph-hash
+com.upwork.android.apps.main/com.upwork.android.apps.main.activity.MainActivity | Upwork | sage | upwork
+com.vietjetair.vjmobileapp/com.vietjetair.vjmobileapp.MainActivityDefault | Vietjet Air | red | ph-airplane-tilt
+com.viettel.appviettel/com.vt.platform.MainActivity | Viettel Tammi | red | ph-sparkle
+com.vnpay.vpbankonline/vn.com.vpbank.client.android.ui.VPLauncherActivity | VPBank NEO | green | ph-flower-lotus
+com.vttm.vietteldiscovery/com.vttm.myviettelV2.activity.NFirstUserActivity | My Viettel | red | text:V
+com.whatsapp.w4b/com.whatsapp.Main | WA Business | forest | whatsapp
+com.whatsapp/com.whatsapp.Main | WhatsApp | green | whatsapp
+com.worldcoin/com.worldcoin.app.main.MainActivity | World App | paper | ph-target
+com.wrongturn.ninecutforinstagram/com.wrongturn.ninecut.core.ui.app.MainActivity | Grid Maker For Instagram | blush | ph-grid-nine
+com.yahoo.mobile.client.android.mail/com.yahoo.mobile.client.android.mail.activity.MainActivity | Yahoo Mail | night | ph-envelope-simple
+com.ydzlabs.chattranslator/com.ydzlabs.chattranslator.RouterActivity | Swift Translate | blue | ph-translate
+com.zerodha.kite3/com.zerodha.kite3.MainActivity | Kite | red | zerodha
+com.zing.zalo/com.zing.zalo.ui.SplashActivity | Zalo | paper | zalo
+com.zoho.mail/com.zoho.mail.android.activities.Login | Zoho Mail | red | ph-envelope
+com.zzkko/com.shein.welcome.WelcomeActivity | SHEIN | ink | text:S
+connect.torrentpower/connect.torrentpower.MainActivity | Torrent Power | night | ph-plug
+delivery.fab.puffizza.android/delivery.fab.puffizza.android.MainActivityDefault | Puffizza | brick | ph-pizza
+feastkwgt.kustom.pack/feastkwgt.kustom.pack.MainActivity | Feast KWGT | sky | ph-squares-four
+finance.global.travel.niyo/finance.global.travel.niyo.MainActivity | Niyo | ink | text:N
+fr.hadev.timecount.app.android/fr.hadev.timecount.app.android.MainActivity | TimeCount | ink | ph-hourglass-medium
+im.thebot.messenger/im.thebot.SplashAliasDefault | botim | blue | ph-video-camera
+in.amazon.mShop.android.business.shopping/com.amazon.mShop.home.HomeActivity | Amazon Business | paper | amazon
+in.amazon.mShop.android.shopping/com.amazon.mShop.home.HomeActivity | Amazon | yellow | amazon
+in.gov.uidai.pehchaan/in.gov.uidai.pehchaan.onboarding.SplashActivity | Aadhaar | cream | ph-identification-card
+in.indwealth/com.indwealth.android.ui.splash.SplashActivity | INDmoney | ink | ph-currency-inr
+in.org.npci.upiapp/in.org.npci.upiapp.HomeActivity | BHIM | cream | ph-caret-double-right
+in.startv.hotstar/com.hotstar.MainActivity | JioHotstar | night | ph-star-four
+in.swiggy.android/in.swiggy.android.HomeIcon | Swiggy | yellow | swiggy
+in.upstox.app/in.upstox.pro.beta.app.UpstoxMainActivity | Upstox | night | text:up
+indwin.c3.shareapp/indwin.c3.shareapp.DefaultIconAlias | slice | blush | ph-chart-pie-slice
+jp.naver.line.android/jp.naver.line.android.activity.SplashActivity | LINE | green | line
+loyalty.skyjoy.vn/com.loyalty.MainActivity | SkyJoy | red | ph-airplane-takeoff
+mega.privacy.android.app/mega.privacy.android.app.appstate.MegaActivity | MEGA | red | mega
+money.jupiter/money.jupiter.MainActivityDefault | Jupiter | blush | text:J
+net.one97.paytm/net.one97.paytm.landingpage.activity.AJRMainActivity | Paytm | sky | paytm
+net.skyscanner.android.main/net.skyscanner.shell.ui.activity.SplashActivity | Skyscanner | blue | ph-airplane-in-flight
+net.zedge.android/net.zedge.android.MainDefault | Zedge | night | text:Z
+notion.id/notion.local.id.MainActivity | Notion | paper | notion
+oracle.idm.mobile.authenticator/oracle.idm.mobile.authenticator.ui.SplashActivity | Authenticator | red | oracle
+org.dayup.stocks/org.dayup.stocks.splash.SplashActivity | Webull | blue | text:W
+org.digiyatra.org/org.digiyatra.org.MainActivity | Digi Yatra | sky | ph-airplane
+org.mozilla.firefox/org.mozilla.firefox.App | Firefox | red | firefoxbrowser
+org.readera/com.readera.MainActivity | ReadEra | blue | ph-book-open-text
+org.telegram.messenger/org.telegram.messenger.DefaultIcon | Telegram | sky | telegram
+org.thoughtcrime.securesms/org.thoughtcrime.securesms.RoutingActivity | Signal | blue | signal
+org.videolan.vlc/org.videolan.vlc.StartActivity | VLC | yellow | vlcmediaplayer
+org.zwanoo.android.speedtest/com.ookla.mobile4.screens.main.MainActivity | Speedtest | ink | speedtest
+sc.luup.luup/sc.luup.luup_android.ui.router.RouterActivity | LUUP | sage | ph-scooter
+vn.fireant.mobile/vn.fireant.mobile.MainActivity | FireAnt | blue | ph-fire
+xyz.be.customer/xyz.be.customer.SplashInitActivity | be | yellow | text:be
+xyz.blueskyweb.app/xyz.blueskyweb.app.MainActivity | Bluesky | blue | bluesky

@@ -1,0 +1,129 @@
+#!/bin/zsh
+# theme build            redraw everything after editing ../icons/mac.txt, folders.txt, pic/ or vscode/
+# theme on  [part]       apply (no part = everything)
+# theme off [part]       put back what was there before
+# parts: wallpaper folders widgets apps desktop code terminal
+set -e
+cd "${0:A:h}"
+data=~/Library/"Application Support"/Tanaka
+app=~/Applications/Tanaka.app
+agent=~/Library/LaunchAgents/local.tanaka.widgets.plist
+settings=~/Library/"Application Support"/Code/User/settings.json
+code="/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code"
+
+build() {
+  mkdir -p build
+  rm -rf build/icons build/Tanaka.app build/vsix build/tanaka.vsix
+  local pids=() p
+  { swiftc -O src/wallpaper.swift -o build/wallpaper-bin && build/wallpaper-bin pic build/tanaka.heic } & pids+=($!)
+  { swiftc -O ../icons/draw.swift -o build/icons-bin && build/icons-bin build } & pids+=($!)
+  { swiftc src/terminal.swift -o build/terminal-bin && build/terminal-bin vscode/themes/night.json build/Tanaka.terminal } & pids+=($!)
+  swiftc -O src/widgets.swift -o build/widgets-bin & pids+=($!)
+  for p in $pids; do wait $p; done   # any failure stops the build
+
+  local c=build/Tanaka.app/Contents
+  mkdir -p $c/MacOS $c/Resources/{folders,cans}
+  cp build/widgets-bin $c/MacOS/Tanaka
+  cp folders.txt $c/Resources/; cp ../icons/mac.txt $c/Resources/apps.txt; cp -R build/paintings $c/Resources/
+  sips -Z 256 build/icons/folders/*.png --out $c/Resources/folders >/dev/null
+  sips -Z 414 build/icons/cans/*.png --out $c/Resources/cans >/dev/null
+  plutil -create xml1 $c/Info.plist
+  for kv in CFBundleIdentifier=local.tanaka.widgets CFBundleName=Tanaka CFBundleExecutable=Tanaka CFBundlePackageType=APPL CFBundleShortVersionString=1.1 \
+    "NSLocationWhenInUseUsageDescription=Shows the weather on your desktop. Only a position rounded to about 11 km is sent, to open-meteo.com." \
+    "NSLocationUsageDescription=Shows the weather on your desktop. Only a position rounded to about 11 km is sent, to open-meteo.com." \
+    "NSAppleEventsUsageDescription=Plays and pauses Spotify or Music when you click the now-playing sign."; do
+    plutil -insert ${kv%%=*} -string ${kv#*=} $c/Info.plist
+  done
+  plutil -insert LSUIElement -bool true $c/Info.plist
+  # a fixed identity rule, so macOS keeps the permissions you grant across rebuilds
+  codesign --force --sign - -r='designated => identifier "local.tanaka.widgets"' build/Tanaka.app 2>/dev/null
+  mkdir -p build/preview && $c/MacOS/Tanaka --check build/preview
+
+  local ver=$(plutil -extract version raw vscode/package.json)
+  mkdir -p build/vsix && cp -R vscode build/vsix/extension
+  print -r '<?xml version="1.0" encoding="utf-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="json" ContentType="application/json"/><Default Extension="svg" ContentType="image/svg+xml"/><Default Extension="vsixmanifest" ContentType="text/xml"/></Types>' > 'build/vsix/[Content_Types].xml'
+  print -r '<?xml version="1.0" encoding="utf-8"?><PackageManifest Version="2.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011"><Metadata><Identity Language="en-US" Id="tanaka" Version="'$ver'" Publisher="local"/><DisplayName>Tanaka</DisplayName><Description>Level-crossing colours</Description></Metadata><Installation><InstallationTarget Id="Microsoft.VisualStudio.Code"/></Installation><Dependencies/><Assets><Asset Type="Microsoft.VisualStudio.Code.Manifest" Path="extension/package.json" Addressable="true"/></Assets></PackageManifest>' > build/vsix/extension.vsixmanifest
+  (cd build/vsix && zip -qr ../tanaka.vsix .)
+}
+
+# The Dock keeps drawn icons in its own cache file and rebuilds it when missing.
+restart_dock() { rm -f "$(${SUDO_USER:+sudo} ${SUDO_USER:+-u} ${SUDO_USER:+$SUDO_USER} getconf DARWIN_USER_CACHE_DIR)com.apple.dock.iconcache"; killall Dock; echo "Dock restarted. If it covers a full-screen window, move the pointer over it and away." }
+
+# the widgets take wallpaper clicks only while Finder's desktop is off, and look once, at launch
+restart_widgets() { launchctl kickstart -k gui/$UID/local.tanaka.widgets 2>/dev/null || true }
+
+# read or change one top-level string in VS Code's settings.json, leaving every other line (and comment) alone
+code_get() { K="$1" perl -ne 'print $1 if /^\s*"\Q$ENV{K}\E"\s*:\s*"([^"]*)"/' $settings }
+code_set() {
+  if [[ -n "$(code_get $1)" ]]; then K="$1" V="$2" perl -i -pe 's/^(\s*"\Q$ENV{K}\E"\s*:\s*")[^"]*/$1$ENV{V}/' $settings
+  else K="$1" V="$2" perl -i -pe 'if (!$done && /^\s*\{/) { $_ .= "  \"$ENV{K}\": \"$ENV{V}\",\n"; $done = 1 }' $settings; fi
+}
+terminal_default() { osascript -e 'on run a' -e 'tell application "Terminal"' -e 'set default settings to settings set (item 1 of a)' -e 'set startup settings to settings set (item 1 of a)' -e 'end tell' -e 'end run' "$1" >/dev/null }
+
+on() { case $1 in
+  wallpaper)
+    [[ -f $data/previous-wallpaper ]] || osascript -e 'tell application "System Events" to get picture of desktop 1' > $data/previous-wallpaper
+    cp build/tanaka.heic $data/tanaka.heic; build/wallpaper-bin set $data/tanaka.heic; echo "wallpaper: on" ;;
+  folders) build/icons-bin apply folders ;;
+  apps) build/icons-bin apply apps; restart_dock ;;
+  widgets)
+    launchctl bootout gui/$UID/local.tanaka.widgets 2>/dev/null || true
+    mkdir -p ${app:h} ${agent:h}; rm -rf $app; ditto build/Tanaka.app $app
+    plutil -create xml1 $agent
+    plutil -insert Label -string local.tanaka.widgets $agent
+    plutil -insert ProgramArguments -json "[\"$app/Contents/MacOS/Tanaka\"]" $agent
+    plutil -insert RunAtLoad -bool true $agent
+    plutil -insert LimitLoadToSessionType -string Aqua $agent
+    # bootout finishes in the background, so the first bootstrap can lose the race
+    for i in 1 2 3 4 5; do launchctl bootstrap gui/$UID $agent 2>/dev/null && break; sleep 1; done
+    launchctl print gui/$UID/local.tanaka.widgets >/dev/null && echo "widgets: on" ;;
+  desktop)   # loose icons are hidden, not moved. Finder's own switch: the one in System Settings brings them back whenever you click the wallpaper
+    defaults write com.apple.finder CreateDesktop -bool false; killall Finder; restart_widgets; echo "desktop: clean" ;;
+  code)
+    [[ -x $code && -f $settings ]] || { echo "code: VS Code not found, skipped"; return 0 }
+    local old_theme="$(code_get workbench.colorTheme)" old_icons="$(code_get workbench.iconTheme)" have=~/.vscode/extensions/local.tanaka-$(plutil -extract version raw vscode/package.json)
+    [[ $old_theme == Tanaka* || -z $old_theme ]] || print -r -- $old_theme > $data/previous-code-theme
+    [[ $old_icons == tanaka* ]] || print -r -- $old_icons > $data/previous-code-icons
+    if ! { diff -rq vscode/themes $have/themes && diff -rq vscode/icons $have/icons } >/dev/null 2>&1; then
+      cp $settings $data/settings.json.backup
+      "$code" --install-extension build/tanaka.vsix --force >/dev/null 2>&1; sleep 4   # VS Code drops the theme setting while an extension is swapped
+    fi
+    [[ $old_theme == "Tanaka Day" ]] || old_theme="Tanaka Midnight"   # keep Tanaka Day if that is what you picked
+    code_set workbench.colorTheme $old_theme; code_set workbench.iconTheme tanaka-icons
+    echo "code: $(code_get workbench.colorTheme) + $(code_get workbench.iconTheme). If an open window keeps the old look, run 'Developer: Reload Window' in it" ;;
+  terminal)
+    local now="$(defaults read com.apple.Terminal 'Default Window Settings')"
+    [[ $now == Tanaka ]] || print -r -- $now > $data/previous-terminal
+    # importing a profile always opens a window, so do it once and close that window
+    if [[ $(osascript -e 'tell application "Terminal" to exists settings set "Tanaka"') == false ]]; then
+      open -g build/Tanaka.terminal; sleep 2
+      osascript -e 'tell application "Terminal" to close (every window whose name of current settings of selected tab is "Tanaka" and busy of selected tab is false)' >/dev/null || true
+    fi
+    terminal_default Tanaka; echo "terminal: on for new windows" ;;
+  *) echo "unknown part: $1"; exit 2 ;;
+esac }
+
+off() { case $1 in
+  wallpaper)
+    local old="$(cat $data/previous-wallpaper 2>/dev/null)"
+    [[ -f $old ]] || old=$PWD/pic/general.png   # the original file may have been moved or deleted since
+    build/wallpaper-bin set $old; rm -f $data/previous-wallpaper
+    echo "wallpaper: off" ;;
+  folders) build/icons-bin revert folders ;;
+  apps) build/icons-bin revert apps; restart_dock ;;
+  widgets) launchctl bootout gui/$UID/local.tanaka.widgets 2>/dev/null || true; rm -rf $app $agent; echo "widgets: off" ;;
+  desktop) defaults delete com.apple.finder CreateDesktop 2>/dev/null || true; killall Finder; restart_widgets; echo "desktop: as before" ;;
+  code)
+    [[ -s $data/previous-code-theme ]] && code_set workbench.colorTheme "$(<$data/previous-code-theme)" && rm $data/previous-code-theme
+    [[ -s $data/previous-code-icons ]] && code_set workbench.iconTheme "$(<$data/previous-code-icons)" && rm $data/previous-code-icons
+    echo "code: $(code_get workbench.colorTheme) + $(code_get workbench.iconTheme) (Tanaka stays in the theme list; uninstall it there if you like)" ;;
+  terminal)
+    [[ -f $data/previous-terminal ]] && terminal_default "$(<$data/previous-terminal)" && rm $data/previous-terminal; echo "terminal: off" ;;
+  *) echo "unknown part: $1"; exit 2 ;;
+esac }
+
+case $1 in
+  build) build ;;
+  on|off) mkdir -p $data; [[ -x build/icons-bin ]] || build; for p in ${=2:-wallpaper folders widgets apps desktop code terminal}; do $1 $p; done ;;
+  *) sed -n '2,5p' $0 ;;
+esac
