@@ -3,6 +3,7 @@ package app.kamakura.icons;
 import android.app.*;
 import android.appwidget.*;
 import android.content.*;
+import android.content.res.Configuration;
 import android.graphics.*;
 import android.net.Uri;
 import android.os.*;
@@ -64,9 +65,11 @@ public abstract class Widget extends AppWidgetProvider {
 
     /** A canvas in dp, with the theme's line and lettering. */
     static final class Pen {
-        final Canvas c; final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG); final Typeface face; final float w, h; final boolean dark = phase(minute()) == 3; final int text = dark ? CREAM : INK;
+        final Canvas c; final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG); final Typeface face; final float w, h; final boolean dark; final int text;
         private final Path board = new Path();
         Pen(Context x, Canvas c, float d, float w, float h) {
+            dark = phase(minute()) == 3 || (x.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;   // at night, and all day when the phone itself is dark
+            text = dark ? CREAM : INK;
             this.c = c; this.w = w; this.h = h; face = x.getResources().getFont(R.font.mplus); c.scale(d, d);
             float r = Math.min(22, h / 3); board.addRoundRect(1.5f, 1.5f, w - 1.5f, h - 1.5f, r, r, Path.Direction.CW);
             c.save(); c.clipPath(board); c.drawColor(dark ? NIGHT : PAPER);
@@ -95,7 +98,7 @@ public abstract class Widget extends AppWidgetProvider {
             boolean strip = p.h > p.w * 0.36f;
             float k = Math.min(p.w / 338, p.h / (strip ? 172 : 112)), s = strip ? 46 * k : 0, mid = (p.h - s) / 2, d = c.getResources().getDisplayMetrics().density;
             int now = minute(), i = phase(now), next = (i + 1) % 4;
-            p.dot(50 * k, mid, 28 * k, p.dark ? NIGHT : new int[] {0xFFF6D9C0, SKY, 0xFFE98F5E, NIGHT}[i], 3);
+            p.dot(50 * k, mid, 28 * k, new int[] {0xFFF6D9C0, SKY, 0xFFE98F5E, NIGHT}[i], 3);
             p.c.save(); p.c.translate(50 * k, mid); p.c.scale(k * 1.15f, k * 1.15f);
             if (i == 3) p.moon(0, 0, 13);
             else if (i == 1) p.sun(0, 0, 9);
