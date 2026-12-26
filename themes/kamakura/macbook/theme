@@ -94,11 +94,11 @@ on-widgets() {
 }
 off-widgets() { launchctl bootout gui/$UID/local.tanaka.widgets 2>/dev/null || true; rm -rf $app $agent; echo "widgets: off" }
 on-desktop() {   # loose icons are hidden, not moved. Finder's own switch: the one in System Settings brings them back whenever you click the wallpaper
-  defaults write com.apple.finder CreateDesktop -bool false; killall Finder; restart_widgets; echo "desktop: clean"
+  defaults write com.apple.finder CreateDesktop -bool false; stale=1; restart_widgets; echo "desktop: clean"
 }
-off-desktop() { defaults delete com.apple.finder CreateDesktop 2>/dev/null || true; killall Finder; restart_widgets; echo "desktop: as before" }
+off-desktop() { defaults delete com.apple.finder CreateDesktop 2>/dev/null || true; stale=1; restart_widgets; echo "desktop: as before" }
 on-code() {
-  [[ -x $code ]] || { echo "code: VS Code not found, skipped"; return 0 }
+  [[ -x $code ]] || { stuck=1; echo "code: VS Code not found, skipped"; return 0 }
   [[ -s $settings ]] || { mkdir -p ${settings:h}; print '{\n}' > $settings }
   local old_theme="$(code_get workbench.colorTheme)" old_icons="$(code_get workbench.iconTheme)" have=~/.vscode/extensions/local.tanaka-$(plutil -extract version raw vscode/package.json)
   [[ $old_theme == Tanaka* || -z $old_theme ]] || print -r -- $old_theme > $data/previous-code-theme
@@ -114,7 +114,7 @@ on-code() {
 off-code() {
   [[ -f $settings ]] || return 0
   code_back workbench.colorTheme $data/previous-code-theme; code_back workbench.iconTheme $data/previous-code-icons
-  echo "code: as before (Tanaka stays in the theme list; uninstall it there if you like)"
+  echo "code: as before"
 }
 on-terminal() {
   local now="$(defaults read com.apple.Terminal 'Default Window Settings')"
@@ -129,6 +129,13 @@ on-terminal() {
 off-terminal() {
   [[ ! -f $data/previous-terminal ]] || { terminal_default "$(<$data/previous-terminal)"; rm $data/previous-terminal }
   echo "terminal: off"
+}
+leftovers() {   # kept so far, so that switching back finds everything as it was: where the widgets are, the alarm, the VS Code extension, the Terminal profile
+  defaults delete local.tanaka.widgets 2>/dev/null || true
+  rm -rf ~/Library/{Caches,HTTPStorages}/local.tanaka.widgets
+  local extension=(~/.vscode/extensions/local.tanaka-*(N))
+  (( ! $#extension )) || { sleep 2; "$code" --uninstall-extension local.tanaka >/dev/null 2>&1 || true }   # VS Code needs a moment to leave the colours first
+  [[ "$(defaults read com.apple.Terminal 'Window Settings' 2>/dev/null)" != *'name = Tanaka;'* ]] || osascript -e 'tell application "Terminal" to delete settings set "Tanaka"' >/dev/null 2>&1 || true
 }
 
 source ../../../shared/theme.zsh

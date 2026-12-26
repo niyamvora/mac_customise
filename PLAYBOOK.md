@@ -278,7 +278,7 @@ Hold the Lock Screen > Customize, and pick a clock font and colour by hand. Its 
 
 - [ ] On the Mac, click the sun switch through all four paintings: slow fade, no jump, signs readable on each.
 - [ ] The launcher opens from its sign and from the painting, and closes on a click anywhere.
-- [ ] `./install off` puts everything back, and `./install harbor` brings it all on again.
+- [ ] `./uninstall` with "All of it" puts everything back, and `./install harbor` brings it all on again.
 - [ ] After a change in `shared/`: `shared/check.zsh` says "all ok". It installs, switches and removes themes in a pretend home, in about half a minute.
 - [ ] Lock each phone and look at the real lock screen, not only the editor.
 - [ ] No old icons are left on the first home screen page, in the folders or in the Dock.
@@ -308,6 +308,7 @@ Follow them for every theme unless you say otherwise.
 | **Mac:** the Dock covers a full-screen window | It was restarted. Switch to another Space and back |
 | **Mac:** the wallpaper didn't change | macOS only changes the desktop in front. Go there and run `theme on wallpaper` |
 | **Mac:** "Run this without sudo" | Leave `sudo` out. It asks for your password by itself |
+| **Mac:** folders still show the old icons | Finder goes on showing the icons it knows. Run `killall Finder` |
 | **Mac:** a locker won't open | The folder was moved. Update its path in `shared/folders.txt`, then `theme build` and `theme on widgets` |
 | **Mac:** 1Password stops talking to the browser | The new app icons may be the cause (not tested). Run `theme off apps` |
 | **Android:** the app won't install over the old one | It was signed on another computer. Uninstall the old one first, and keep a copy of `~/.android/debug.keystore` |

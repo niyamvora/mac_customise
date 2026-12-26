@@ -16,7 +16,9 @@ mkdir -p $CHECK/{bin,cache,Applications} $HOME/{Desktop,Documents,Downloads,Pict
 cp -cRp $repo $here 2>/dev/null || cp -Rp $repo $here
 # the scripts see the pretend apps, and a pretend desktop picture
 perl -i -pe 's{(?<![~\w])/Applications}{$ENV{CHECK}/Applications}g; s{build/wallpaper-bin (set|now)}{wallpaper $1}g' $here/shared/{theme.zsh,icons.swift} $here/themes/*/macbook/theme
-[[ $1 == fresh ]] || perl -i -pe 's{\(N/\^U\)}{(N/)}' $here/shared/theme.zsh   # as if the apps belonged to somebody else, so that it asks for the password
+# as if Google Chrome belonged to the administrator, so that it asks for the password
+perl -i -pe 's{/\*\.app\(N/\^U\)}{/Google\\ Chrome.app(N)}' $here/shared/theme.zsh
+perl -i -pe 's{a\[\.ownerAccountID\] as\? Int}{path.hasSuffix("Google Chrome.app") ? 0 : a[.ownerAccountID] as? Int}; s{getuid\(\) == 0 \?}{ProcessInfo.processInfo.environment["SUDO_UID"] != nil ?}' $here/shared/icons.swift
 
 # stands in for every command that would change the real Mac, and writes down what it was asked
 cat > $CHECK/bin/stub <<'E'
@@ -24,9 +26,10 @@ cat > $CHECK/bin/stub <<'E'
 print -r -- "${0:t} $*" >> $CHECK/log
 case ${0:t} in
   wallpaper) if [[ $1 == set ]]; then print -rn -- $2 > $CHECK/picture; else cat $CHECK/picture; fi ;;
-  sudo) [[ $REFUSE != password ]] || exit 1; [[ $1 != -n || $2 == -v ]] || { shift; exec "$@" } ;;
+  sudo) [[ $REFUSE != password ]] || exit 1; [[ $1 != -n || $2 == -v ]] || { shift; SUDO_UID=$UID exec "$@" } ;;
   getconf) echo $CHECK/cache/ ;;
-  defaults) [[ $2 != com.apple.Terminal ]] || cat $CHECK/profile ;;
+  code) case $1 in --install-extension) mkdir -p $HOME/.vscode/extensions/local.$2:t:r-1.0.0 ;; --uninstall-extension) rm -r $HOME/.vscode/extensions/$2-1.0.0 ;; esac ;;
+  defaults) case $3 in "Default Window Settings") cat $CHECK/profile ;; "Window Settings") echo "name = Tanaka; name = Harbor;" ;; esac ;;
   osascript) if [[ "$*" == *exists* ]]; then echo true; elif [[ "$*" == *"default settings"* ]]; then print -rn -- $@[-1] > $CHECK/profile; fi ;;
 esac
 exit 0
@@ -46,42 +49,48 @@ mkdir -p ${settings:h}; print '{\n  // mine\n  "workbench.colorTheme": "Mine",\n
 bad=0 name=$1
 ok() { if eval "$2"; then echo "  $name: $1"; else echo "✗ $name: $1"; bad=1; fi }
 run() { $here/install $1 >> $CHECK/out 2>&1; }
+remove() { $here/uninstall $@ >> $CHECK/out 2>&1; }
 themed() { [[ -f "$HOME/Desktop/Holiday$icon" && -f "$HOME/Documents$icon" && -f "$CHECK/Applications/Google Chrome.app$icon" && -f "$CHECK/Applications/Not In The List.app$icon" ]] }
-clean() { [[ $(find $CHECK/Applications $HOME/{Desktop,Documents,Downloads,Pictures} -name $'Icon\r' | wc -l) -eq 2 && $(<$CHECK/picture) == $CHECK/before.png && ! -e $state/theme && ! -e $state/code ]] }
+clean() { [[ $(find $CHECK/Applications $HOME/{Desktop,Documents,Downloads,Pictures} -name $'Icon\r' | wc -l) -eq 2 && $(<$CHECK/picture) == $CHECK/before.png && $(<$CHECK/profile) == Basic ]] && cmp -s $settings $CHECK/settings || return 1
+  local left=($HOME/Library/"Application Support"/{Kamkhoi,Tanaka,Harbor,mac_customise}(N) $HOME/.vscode/extensions/*(N) $HOME/Applications/*(N)); (( ! $#left )) }
 
 case $1 in
 fresh)
-  ok "an unknown name is refused, with the list" '! run nothing && [[ "$(tail -1 $CHECK/out)" == *kamakura*kamkhoi*off ]]'
-  ok "off without a theme does nothing" 'run off && clean'
-  ok "kamkhoi goes on" 'run kamkhoi && themed && [[ $(<$state/theme) == kamkhoi && $(<$CHECK/picture) == *Kamkhoi/kamkhoi-*.heic && -f $(<$CHECK/picture) ]]'
+  ok "an unknown name is refused, with the list" '! run nothing && [[ "$(tail -1 $CHECK/out)" == *kamakura*kamkhoi* ]]'
+  ok "uninstall without a theme does nothing" 'remove && clean'
+  ok "kamkhoi goes on" 'run kamkhoi && themed && [[ $(cat $state/on/*) == kamkhoi$'"'\\n'"'kamkhoi$'"'\\n'"'kamkhoi && $(<$CHECK/picture) == *Kamkhoi/kamkhoi-*.heic && -f $(<$CHECK/picture) ]]'
   ok "projects under git and documents get no icon" '[[ ! -e "$HOME/Desktop/Project$icon" && ! -e "$HOME/Desktop/Letter.rtfd$icon" ]]'
   ok "icons that somebody chose stay" '[[ ! -s "$HOME/Desktop/With Its Own$icon" && ! -s "$CHECK/Applications/With Its Own.app$icon" ]]'
   ok "a second time is fine too" 'run kamkhoi && themed'
-  ok "off puts everything back" 'run off && clean && cmp -s $settings $CHECK/settings' ;;
+  ok "uninstall and just Return changes nothing" 'print | remove && themed'
+  ok "uninstall asks again after a wrong number, and takes off only what was picked" 'print "9\n2" | remove && [[ ! -e "$HOME/Documents$icon" && ! -e "$HOME/Desktop/Holiday$icon" && -f "$CHECK/Applications/Google Chrome.app$icon" && $(<$CHECK/picture) == *kamkhoi-* && $(print $state/on/*(:t)) == "apps wallpaper" ]]'
+  ok "uninstall all puts everything back and leaves nothing" 'print all | remove && clean' ;;
 switch)
   ok "kamakura goes on" 'run kamakura && themed && [[ -d $HOME/Applications/Tanaka.app && $(<$CHECK/profile) == Tanaka ]] && grep -q "Tanaka Midnight" $settings'
-  ok "kamkhoi takes over" 'run kamkhoi && themed && [[ $(<$state/theme) == kamkhoi && ! -e $HOME/Applications/Tanaka.app && $(<$CHECK/profile) == Basic ]]'
-  ok "VS Code keeps its colours" 'grep -q "Tanaka Midnight" $settings'
-  ok "off puts everything back" 'run off && clean && cmp -s $settings $CHECK/settings'
+  ok "kamkhoi takes over" 'run kamkhoi && themed && [[ $(<$state/on/apps) == kamkhoi && ! -e $HOME/Applications/Tanaka.app && $(<$CHECK/profile) == Basic ]]'
+  ok "VS Code keeps its colours" 'grep -q "Tanaka Midnight" $settings && [[ $(<$state/on/code) == kamakura ]]'
+  ok "uninstall takes only VS Code off" 'remove code && themed && cmp -s $settings $CHECK/settings'
+  ok "without the password, that app stays on the list" '! REFUSE=password remove all && [[ $(print $state/on/*(:t)) == apps && -f "$CHECK/Applications/Google Chrome.app$icon" && ! -e "$CHECK/Applications/Not In The List.app$icon" ]]'
+  ok "with it, everything is back and nothing is left" 'remove all && clean && grep -q "delete settings set" $CHECK/log'
   print '{\n  "workbench.iconTheme": null\n}' > $settings; cp $settings $CHECK/settings
-  code() { $here/themes/kamakura/macbook/theme $1 code >> $CHECK/out 2>&1 }
-  ok "file icons that were switched off are off again afterwards" 'code on && grep -q "\"tanaka-icons\"" $settings && ! grep -q null $settings && code off && cmp -s $settings $CHECK/settings' ;;
+  ok "file icons that were switched off are off again afterwards" '$here/themes/kamakura/macbook/theme on code >> $CHECK/out 2>&1 && grep -q "\"tanaka-icons\"" $settings && ! grep -q null $settings && remove code && clean' ;;
 copy)   # a new theme made the way PLAYBOOK.md says
   cd $here/themes; name=harbor
   rsync -a --exclude build --exclude '*.apk' --exclude .DS_Store kamakura/ $name/
   cd $name
   grep -rIlE 'Tanaka|tanaka|TANAKA|Kamakura|kamakura' . | tr '\n' '\0' | xargs -0 perl -pi -e "s/Tanaka|Kamakura/${(C)name}/g; s/tanaka|kamakura/$name/g; s/TANAKA/${(U)name}/g"
   mv macbook/vscode/icons/tanaka-icons.json macbook/vscode/icons/$name-icons.json
-  mkdir macbook/build; cp -cRp ../kamakura/macbook/build/clips macbook/build/; touch macbook/build/clips/*; name=copy   # drawing the clips again takes a minute
+  mkdir macbook/build; cp -cRp ../kamakura/macbook/build/clips macbook/build/ 2>/dev/null; touch macbook/build/clips/*(N); name=copy   # drawing the clips again takes a minute
   ok "kamakura goes on" 'run kamakura && themed'
   ok "the copy takes over, with nothing left of the old one" 'run harbor && themed && [[ ! -e $HOME/Applications/Tanaka.app && -d $HOME/Applications/Harbor.app && $(<$CHECK/profile) == Harbor ]] && grep -q "Harbor Midnight" $settings && ! grep -qi tanaka $settings'
-  ok "off puts everything back" 'run off && clean && cmp -s $settings $CHECK/settings' ;;
+  ok "uninstall all puts everything back and leaves nothing" 'remove all && clean' ;;
 refused)
-  chmod a-w "$CHECK/Applications/Google Chrome.app"   # as if macOS did not let this Terminal change apps
-  mv "$CHECK/Applications/Google Chrome.app" $CHECK/Applications/A.app
+  chmod a-w "$CHECK/Applications/Visual Studio Code.app"   # as if macOS did not let this Terminal change apps
+  mv "$CHECK/Applications/Visual Studio Code.app" $CHECK/Applications/A.app
   export REFUSE=password
-  ok "it goes on without a password and without the apps" 'print -n s | script -q $CHECK/out $here/install kamkhoi >/dev/null; [[ $(<$state/theme) == kamkhoi ]] && grep -q "Going on without it" $CHECK/out && grep -q "App Management" $CHECK/out'
-  ok "folders and wallpaper are on, apps are not" '[[ -f "$HOME/Documents$icon" && $(<$CHECK/picture) == *kamkhoi-* && ! -e "$CHECK/Applications/Not In The List.app$icon" ]]' ;;
+  ok "it goes on without a password and without the apps" 'print -n s | script -q $CHECK/out $here/install kamkhoi >/dev/null; [[ $(print $state/on/*(:t)) == "folders wallpaper" ]] && grep -q "Going on without it" $CHECK/out && grep -q "App Management" $CHECK/out'
+  ok "folders and wallpaper are on, apps are not" '[[ -f "$HOME/Documents$icon" && $(<$CHECK/picture) == *kamkhoi-* && ! -e "$CHECK/Applications/Not In The List.app$icon" ]]'
+  ok "uninstall all puts everything back and leaves nothing" 'remove all && clean' ;;
 *) echo "no check called '$1'"; exit 2 ;;
 esac
 (( ! bad )) || echo "  what it said: $CHECK/out"

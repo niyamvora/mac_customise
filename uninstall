@@ -1,0 +1,44 @@
+#!/bin/zsh
+# Takes a theme off this Mac again and puts back what was there before.
+#   uninstall                 shows what is on and asks what should go
+#   uninstall all             everything
+#   uninstall apps code       only these parts
+cd "${0:A:h}/themes"
+state=~/Library/"Application Support"/mac_customise
+typeset -A means=(apps "App icons" folders "Folder icons" wallpaper "Wallpaper" code "VS Code colours and file icons" terminal "Terminal colours" widgets "Widgets on the desktop" desktop "Clean desktop (your desktop icons come back)")
+order=(apps folders wallpaper code terminal widgets desktop)   # apps first, because they may need the password
+is_on() { local now=($state/on/*(N:t)); on=(${order:*now} ${now:|order}) }
+called() { local p; for p; do print -n -- "${means[$p]:-$p}"; [[ $p == ${@[-1]} ]] || print -n ", "; done }
+
+is_on; (( $#on )) || { echo "No theme is on."; exit 0 }
+go=() ask=("$@") every=$(( $#on + 1 ))
+if (( ! $# )); then
+  echo "What should go?\n"
+  for i in {1..$#on}; do printf '  %d  %-44s %s\n' $i "${means[$on[i]]:-$on[i]}" "${(C)$(<$state/on/$on[i])}"; done
+  printf '  %d  All of it\n\n' $every
+fi
+while (( ! $#go )); do
+  if (( ! $# )); then
+    read -r "answer?Type the numbers, for example 1 2, and press Return. Just Return changes nothing: " || { echo; exit 1 }
+    ask=(${(L)=answer//,/ }); (( $#ask )) || { echo "Nothing changed."; exit 0 }
+  fi
+  for w in $ask; do
+    if [[ $w == (all|a|$every) ]]; then go+=($on)
+    elif [[ $w == <-> ]] && (( w >= 1 && w <= $#on )); then go+=($on[w])
+    elif (( $on[(Ie)$w] )); then go+=($w)
+    else echo "'$w' is not in the list. On now: $on"; go=(); (( ! $# )) || exit 2; break; fi
+  done
+done
+
+for t in */macbook/theme(N:h:h); do
+  its=(); for p in ${on:*go}; do [[ $(<$state/on/$p) != $t ]] || its+=($p); done
+  (( ! $#its )) || $t/macbook/theme off $its
+done
+is_on; left=(${on:*go})
+if (( $#left )); then echo "\nNot off yet: $(called $left). Run this again to finish."; exit 1
+elif (( $#on )); then echo "\nDone. Still on: $(called $on)."
+else
+  for t in */macbook/theme(N); do $t forget; done
+  rm -rf $state
+  echo "\nEverything is off, and nothing of it is left on this Mac except the folder with the themes: ${PWD:h}"
+fi

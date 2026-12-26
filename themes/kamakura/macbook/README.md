@@ -1,7 +1,7 @@
 # Tanaka: a Mac theme built from the level-crossing paintings
 
     ~/Code/miniapp/mac/mac_customise/install kamakura                        everything on
-    ~/Code/miniapp/mac/mac_customise/install off                             everything back to how it was
+    ~/Code/miniapp/mac/mac_customise/uninstall                               asks what should go, and puts that back to how it was
     ~/Code/miniapp/mac/mac_customise/themes/kamakura/macbook/theme build     redraw after changing anything below
 
 To switch only one part, use `theme on` or `theme off` with its name: `wallpaper`, `folders`, `widgets`, `apps`, `desktop`, `code`, `terminal`.

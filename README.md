@@ -15,9 +15,11 @@ It asks for everything at the start and then runs on its own. Kamkhoi took 12 se
 - **Your Mac password**, for the icons of apps from the App Store and from installers. Nothing shows while you type it. Control-C skips it, and those apps stay as they are.
 - **Permission to change apps.** If macOS hasn't allowed Terminal to do that yet, the right settings page opens and the text tells you what to switch on.
 
-To take everything off again:
+## Take it off again
 
-    ~/mac_customise/install off
+    ~/mac_customise/uninstall
+
+It lists what is on and asks what should go: app icons, folder icons, wallpaper, VS Code colours, or all of it. Everything it takes off goes back to how it was before, and the rest stays. Keep the `mac_customise` folder until then, because the command is in it.
 
 | Theme | What you get | Needs |
 |---|---|---|
@@ -31,13 +33,14 @@ Good to know:
 - macOS only changes the wallpaper of the desktop in front. If you use several, go to each one and run `~/mac_customise/themes/kamkhoi/macbook/theme on wallpaper`.
 - When an app updates, it may get its old icon back. Run the install line again.
 - Icons you chose yourself stay as they are. Apple's own apps, such as Safari, can't be changed. Folders inside other folders stay plain, apart from the ones listed in `shared/folders.txt`.
-- VS Code keeps Kamakura's colours when you switch to Kamkhoi, which has none of its own. `install off` takes them away too.
+- VS Code keeps Kamakura's colours when you switch to Kamkhoi, which has none of its own. Pick them in `uninstall` to take them off.
+- Finder and the Dock restart once at the end, so don't install or uninstall while Finder is copying files.
 
 ## What is where
 
 | Folder | What is in it |
 |---|---|
-| `install` | Puts a theme on or takes it off |
+| `install`, `uninstall` | Put a theme on, take it off again |
 | `shared` | What all themes use: the lists of apps and folders, the symbols, the drawing and wallpaper programs, and `check.zsh`, which tries every install step in a pretend home |
 | `themes/kamkhoi` | Paintings, icon design, and 50 finished app icons in `icons/mac` |
 | [`themes/kamakura/macbook`](themes/kamakura/macbook/README.md) | How to use and change Kamakura on the Mac |

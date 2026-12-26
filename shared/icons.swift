@@ -157,6 +157,7 @@ func short(_ paths: [String]) -> String { paths.map { (($0 as NSString).lastPath
             }
             try save(ours, a[2])
             print("\(a[1]): icons off" + (refused.isEmpty ? "" : ". macOS refused: \(short(refused))"))
+            if !refused.isEmpty { exit(3) }
         default: print("usage: icons build | android | apply folders|apps <record> | revert folders|apps <record>"); exit(2)
         }
     }

@@ -5,9 +5,11 @@
 #   data        where its files go
 #   paintings   time=file.png@left,top,width (see wallpaper.swift), and blend: minutes in which one turns into the next
 #   build       a function that makes everything in build/, with `pictures` for the wallpaper and the icons
+#   leftovers   only if needed: a function that throws away what its parts keep for the next time
+# An on-X or off-X that could not do it says why and sets stuck=1. One that changes what Finder shows sets stale=1.
 set -e
 shared=../../../shared
-state=~/Library/"Application Support"/mac_customise   # for all themes together: which one is on, what carries our icons, and the wallpaper from before the first
+state=~/Library/"Application Support"/mac_customise   # for all themes together: on/X names the theme that part X comes from, icons.txt lists what carries our icons, previous-wallpaper is the one from before
 theme=${PWD:h:t}
 (( EUID )) || { echo "Run this without sudo. It asks for your password when it needs it."; exit 1 }
 
@@ -18,9 +20,11 @@ pictures() {   # in the background: the caller waits for $pids
 }
 
 # Everything that needs you comes first, so that the rest can run on its own.
-password() {
+password() {   # apply | revert
   (( ! $+theirs )) || return 0
   typeset -ga theirs=(/Applications/*.app(N/^U))   # from the App Store and from installers: only an administrator may change them
+  local ours=(${(f)"$(cat $state/icons.txt 2>/dev/null)"})
+  [[ $1 != revert ]] || theirs=(${theirs:*ours})
   (( $#theirs )) || return 0
   echo "$#theirs of your apps need your Mac password before their icon can change. Type it once; nothing shows while you do. Control-C goes on without them."
   trap : INT   # Control-C ends the question, not everything
@@ -43,49 +47,51 @@ allowed() {
 }
 
 on-wallpaper() {
-  [[ -f $state/previous-wallpaper ]] || build/wallpaper-bin now > $state/previous-wallpaper
+  [[ -f $state/on/wallpaper ]] || build/wallpaper-bin now > $state/previous-wallpaper
   local new=$data/${data:t:l}-$(md5 -q build/wallpaper.heic).heic   # new pictures need a new name: macOS goes on showing its own copy of a file it knows
   cp build/wallpaper.heic $new; print -rn -- $new > $data/wallpaper   # Kamakura's widgets read the name from there
   rm -f $data/${data:t:l}*.heic(Nom[3,-1])   # keep only this one and the one before
-  if build/wallpaper-bin set $new; then echo "wallpaper: on"; else echo "wallpaper: not changed. Go to your desktop and run: ${PWD}/theme on wallpaper"; fi
+  if build/wallpaper-bin set $new; then echo "wallpaper: on"; else stuck=1; echo "wallpaper: not changed. Go to your desktop and run: ${PWD}/theme on wallpaper"; fi
 }
 off-wallpaper() {
-  [[ -f $state/previous-wallpaper ]] || return 0
-  local old=$(<$state/previous-wallpaper)
+  local old=$(cat $state/previous-wallpaper 2>/dev/null)
   [[ -f $old ]] || old=$(readlink -f /System/Library/CoreServices/DefaultDesktop.heic)   # moved or deleted since, so take the one that macOS came with
-  if build/wallpaper-bin set $old; then rm -f $state/previous-wallpaper; echo "wallpaper: off"; else echo "wallpaper: not changed. Go to your desktop and run: ${PWD}/theme off wallpaper"; fi
+  if build/wallpaper-bin set $old; then echo "wallpaper: off"; else stuck=1; echo "wallpaper: not changed. Go to your desktop and try again"; fi
 }
-on-folders() { quiet build/icons-bin apply folders $state/icons.txt }
-off-folders() { quiet build/icons-bin revert folders $state/icons.txt }
+on-folders() { stale=1; quiet build/icons-bin apply folders $state/icons.txt }
+off-folders() { stale=1; quiet build/icons-bin revert folders $state/icons.txt || stuck=1 }
 app_icons() {
-  password
-  quiet build/icons-bin $1 apps $state/icons.txt
+  password $1; stale=1
+  quiet build/icons-bin $1 apps $state/icons.txt || [[ $1 == revert ]]   # what macOS did not let go is counted below
   (( ! $#theirs )) || quiet sudo -n build/icons-bin $1 apps $state/icons.txt || true
   # the Dock keeps drawn icons in its own cache file and rebuilds it when missing
   rm -f "$(getconf DARWIN_USER_CACHE_DIR)com.apple.dock.iconcache"; killall Dock; echo "Dock restarted. If it covers a full-screen window, move the pointer over it and away."
 }
 on-apps() { app_icons apply }
-off-apps() { app_icons revert }
+off-apps() {
+  app_icons revert
+  local left=$(grep -c '\.app$' $state/icons.txt); (( ! left )) || { stuck=1; echo "apps: $left icons are still on" }
+}
 
-each() {   # each on|off [part]
-  [[ -z $2 ]] || (( $parts[(Ie)$2] )) || { echo "$title has no part called '$2'. It has: $parts"; exit 2 }
-  local p; for p in ${2:-$parts}; do $1-$p; done
+turn() {   # on|off part
+  local from=$(cat $state/on/$2 2>/dev/null) stuck=
+  if [[ $1 == on ]]; then
+    # the same part of another theme goes off first. Pictures and icons are simply painted over
+    [[ -z $from || $from == $theme || $2 == (wallpaper|folders|apps) ]] || ../../$from/macbook/theme off $2
+    on-$2; [[ -n $stuck ]] || print -r -- $theme > $state/on/$2
+  elif [[ $from != $theme ]]; then echo "$2: not on"
+  else off-$2; [[ -n $stuck ]] || rm $state/on/$2; fi
 }
-on() {
-  local now=$(cat $state/theme 2>/dev/null)
-  # another theme is on: it takes away what this one can't simply paint over
-  [[ -n $1 || -z $now || $now == $theme || ! -x ../../$now/macbook/theme ]] || ../../$now/macbook/theme leave $parts
-  each on $1
-  [[ -n $1 ]] || print -r -- $theme > $state/theme
+redraw() { [[ -z $stale ]] || { killall Finder 2>/dev/null || true; stale=; echo "Finder restarted, because it goes on showing the icons it knows." } }   # after the change, or it learns the old ones again
+on() {   # [part]…
+  local f p
+  (( $# )) || for f in $state/on/*(N); do   # what another theme has and this one hasn't goes off. Only VS Code keeps its colours
+    p=${f:t}; (( $parts[(Ie)$p] )) || [[ $p == code ]] || ../../$(<$f)/macbook/theme off $p
+  done
+  for p in ${@:-$parts}; do turn on $p; done
+  redraw
 }
-off() {
-  local now=$(cat $state/theme 2>/dev/null)
-  [[ -z $now || $now == $theme || $1 == code ]] || { echo "$title is not on, $now is."; exit 1 }
-  each off $1
-  [[ -z $1 ]] || return 0
-  local from=$(cat $state/code 2>/dev/null); rm -f $state/theme $state/code
-  [[ -z $from || $from == $theme ]] || ../../$from/macbook/theme off code
-}
+off() { local p; for p in ${@:-$parts}; do turn off $p; done; redraw }
 install() {
   (( ${$(sw_vers -productVersion)%%.*} >= needs )) || { echo "$title needs macOS $needs or newer. This Mac has $(sw_vers -productVersion)."; exit 1 }
   [[ -z $chip || $chip == $(uname -m) ]] || { echo "$title needs a Mac with an Apple chip."; exit 1 }
@@ -94,24 +100,22 @@ install() {
     echo "Apple's command line tools are missing. Click Install in the window that just opened. This goes on by itself once they are there."
     until xcrun --find swiftc &>/dev/null; do sleep 5; done
   fi
-  [[ -z ${(M)parts:#apps} ]] || password
+  [[ -z ${(M)parts:#apps} ]] || password apply
   allowed
   echo "Drawing $title…"
   build
   on
-  echo "\n$title is on. To take everything off again: ${PWD:h:h:h}/install off"
+  echo "\n$title is on. To take it off again, all of it or only some parts: ${PWD:h:h:h}/uninstall"
 }
 
-mkdir -p $data $state
-case $1 in
+mkdir -p $data $state/on
+what=$1 which=(${@[2,-1]})
+[[ $what != (on|off) || -z ${which:|parts} ]] || { echo "$title has no part called '${which:|parts}'. It has: $parts"; exit 2 }
+case $what in
   build) build; mkdir -p ../icons/mac; cp build/icons/apps/*.png ../icons/mac/ ;;   # the finished set, for anyone who only wants the icons
   install) install ;;
-  on|off) [[ -x build/icons-bin && -x build/wallpaper-bin ]] || build; $1 $2 ;;
-  leave)   # called by the theme that takes over, with its parts
-    for p in $parts; do
-      if (( ${@[(Ie)$p]} )) && [[ $p == (wallpaper|folders|apps) ]]; then continue   # it paints over these
-      elif [[ $p == code ]] && (( ! ${@[(Ie)code]} )); then print -r -- $theme > $state/code   # VS Code keeps its colours until `off`, if the new theme has none for it
-      else off-$p; fi
-    done ;;
-  *) echo "theme build            redraw everything after changing a list, a painting or a colour\ntheme on  [part]       apply (no part = everything)\ntheme off [part]       put back what was there before\nparts: $parts" ;;
+  on) [[ -x build/icons-bin && -x build/wallpaper-bin ]] || build; on $which ;;
+  off) [[ -x build/icons-bin && -x build/wallpaper-bin ]] || { mkdir -p build; pids=(); pictures; wait }; off $which ;;
+  forget) (( ! $+functions[leftovers] )) || leftovers; rm -rf ${data:?} ;;   # `uninstall`, once nothing is on any more
+  *) echo "theme build            redraw everything after changing a list, a painting or a colour\ntheme on  [part]…      apply (no part = everything)\ntheme off [part]…      put back what was there before\nparts: $parts" ;;
 esac
