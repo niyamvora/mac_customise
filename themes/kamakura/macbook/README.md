@@ -12,17 +12,24 @@ App Store, Microsoft and Google apps need `sudo` in front of `theme on apps` (an
 **Sun switch on the weather sign:** click for the next painting. The next scheduled change (6:00, 11:00, 17:15, 19:30) puts it back on automatic.
 **Trash:** click the blue bin.
 
+**Tram alarm:** the timetable sign under "Apps & folders".
+- Set a time with the arrows; that also switches the alarm on. The bell next to it switches it off and on. Or press Now, 5, 10 or 25 minutes.
+- The bell rings and the tram rolls in and waits. Click it, or press "Let it go" on the sign. After two minutes it leaves by itself.
+- While it rings, the sign also comes up over your other windows. "Quiet" stops the sound and lets the tram pass through.
+- It only works while the Mac is awake, so don't rely on it to wake you. If the Mac was asleep, it still rings when it wakes up to ten minutes late.
+
 | To change | Edit |
 |---|---|
 | Cans in the machine, app icon colour or glyph | `../icons/mac.txt` |
 | Lockers, groups, folder colour or emblem | `folders.txt` (it only points at folders; update a path here if you move one) |
-| The paintings | `pic/` (keep the four file names) |
+| The paintings | `../pic/` (keep the file names). To have the tram in the everyday evening again, see `files` in `src/wallpaper.swift` |
+| The tram clips | `../pic/train_coming.mp4` and `train_leaving.mp4`. For new clips, also set where the tram stops and starts at the top of `src/clips.swift`, and which part of the sound plays in `play()` in `src/widgets.swift` |
 | Times of day | `stops` in `src/wallpaper.swift` and `phases` in `src/widgets.swift` |
 | VS Code and Terminal colours | `vscode/themes/` |
 | VS Code file icons | `src/fileicons.py`, then `python3 src/fileicons.py` before `build` |
 
-After `build`, run `theme on`. App updates bring the original icon back; run `theme on apps` again.
-Drag widgets anywhere. Right-click one to reset positions or quit.
+After `build`, run `theme on` with your desktop in front: macOS only changes the wallpaper of the screen you are on. App updates bring the original icon back; run `theme on apps` again.
+Drag widgets anywhere. Right-click one to reset positions or quit. They live on your first desktop only: on every screen, they would jump each time you come back from a full-screen app.
 
 Weather comes from open-meteo.com, which is sent a position rounded to about 11 km and nothing else about you.
 

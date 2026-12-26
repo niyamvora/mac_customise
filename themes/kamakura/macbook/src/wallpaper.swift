@@ -7,16 +7,24 @@ let args = CommandLine.arguments
 guard args.count == 3 else { print("usage: wallpaper <picDir> <out.heic> | wallpaper set <file>"); exit(2) }
 if args[1] == "set" {   // System Events' "set picture" reports success but does nothing on macOS 26
     let file = URL(fileURLWithPath: args[2]), ws = NSWorkspace.shared
+    // macOS keeps a wallpaper for every screen and changes only the one in front, so behind a full-screen app wait for the desktop.
+    NSApplication.shared.setActivationPolicy(.accessory)
+    let desk = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 1, height: 1), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false), end = Date() + 60
+    desk.collectionBehavior = [.stationary, .fullScreenNone]; desk.alphaValue = 0; desk.orderFront(nil); RunLoop.main.run(until: Date() + 0.3)
+    if !desk.isOnActiveSpace { print("A full-screen app is in front. Swipe to your desktop within a minute and its wallpaper changes.") }
+    while !desk.isOnActiveSpace { guard Date() < end else { exit(1) }; RunLoop.main.run(until: Date() + 0.3) }
     for s in NSScreen.screens { try ws.setDesktopImageURL(file, for: s, options: [:]) }
     RunLoop.main.run(until: Date() + 1.5)
     exit(NSScreen.screens.allSatisfy { ws.desktopImageURL(for: $0)?.path == file.path } ? 0 : 1)
 }
-let names = ["night", "morning", "general", "evening"]
+let names = ["night", "morning", "general", "evening", "tram"]
+// The evening track is empty until the tram alarm calls the tram. To keep the tram in it, put "evening" in place of "evening_empty".
+let files = ["night", "morning", "general", "evening_empty", "evening"]
 // Crop to the MacBook's 3024x1964 shape. x=150 keeps the left utility pole whole.
 let crop = CGRect(x: 150, y: 0, width: 2328, height: 1512)
 let W = 3024, H = 1964
 
-let art: [CGImage] = names.map { n in
+let art: [CGImage] = files.map { n in
     let src = CGImageSourceCreateWithURL(URL(fileURLWithPath: "\(args[1])/\(n).png") as CFURL, nil)!
     return CGImageSourceCreateImageAtIndex(src, 0, nil)!.cropping(to: crop)!
 }
@@ -60,11 +68,11 @@ let dest = CGImageDestinationCreateWithURL(URL(fileURLWithPath: args[2]) as CFUR
 let q = [kCGImageDestinationLossyCompressionQuality: 0.9] as CFDictionary
 for (i, img) in images.enumerated() { CGImageDestinationAddImageAndMetadata(dest, img, i == 0 ? meta : nil, q) }
 guard CGImageDestinationFinalize(dest) else { fatalError("could not write \(args[2])") }
-// The four stills, for the switch on the weather sign.
+// The four stills, for the switch on the weather sign, and the evening with the tram waiting, for the tram alarm.
 let stills = URL(fileURLWithPath: args[2]).deletingLastPathComponent().appending(path: "paintings")
 try FileManager.default.createDirectory(at: stills, withIntermediateDirectories: true)
-for (pic, i) in full {
+for (pic, still) in full.map({ ($0, images[$1]) }) + [(4, frame(4, 4, 1))] {
     let d = CGImageDestinationCreateWithURL(stills.appending(path: "\(names[pic]).heic") as CFURL, "public.heic" as CFString, 1, nil)!
-    CGImageDestinationAddImage(d, images[i], q); guard CGImageDestinationFinalize(d) else { fatalError("could not write \(names[pic]).heic") }
+    CGImageDestinationAddImage(d, still, q); guard CGImageDestinationFinalize(d) else { fatalError("could not write \(names[pic]).heic") }
 }
 print("\(images.count) frames -> \(args[2])")

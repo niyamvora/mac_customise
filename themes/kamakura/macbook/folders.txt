@@ -9,7 +9,7 @@
 ~/Desktop/HD FIre                    | brick    | flame.fill                   | Research
 ~/Desktop/untitled folder/Interach Building | blush    | building.2.fill              | Research
 ~/Desktop/untitled folder/RNIT       | tram     | tram.fill                    | Research
-~/Desktop/Shalimar                   | sage     | leaf.fill                    | Research
+~/Desktop/untitled folder/shalimar   | sage     | leaf.fill                    | Research
 ~/Desktop/untitled folder/Suntech Reality | crossing | house.fill                   | Research
 ~/Desktop/Vraj                       | night    | shippingbox.fill             | Research
 ~/Desktop/untitled folder            | tram     | questionmark                 | Research

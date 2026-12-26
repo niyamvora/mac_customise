@@ -1,5 +1,5 @@
 #!/bin/zsh
-# theme build            redraw everything after editing ../icons/mac.txt, folders.txt, pic/ or vscode/
+# theme build            redraw everything after editing ../icons/mac.txt, folders.txt, ../pic/ or vscode/
 # theme on  [part]       apply (no part = everything)
 # theme off [part]       put back what was there before
 # parts: wallpaper folders widgets apps desktop code terminal
@@ -11,20 +11,32 @@ agent=~/Library/LaunchAgents/local.tanaka.widgets.plist
 settings=~/Library/"Application Support"/Code/User/settings.json
 code="/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code"
 
+# 4K versions of the tram clips. They take a minute, so only when something they are made from has changed.
+clips() {
+  local v todo=() pids=()
+  for v in coming leaving; do [[ build/clips/$v.mov -nt ../pic/train_$v.mp4 && build/clips/$v.mov -nt ../pic/evening.png && build/clips/$v.mov -nt src/clips.swift ]] || todo+=($v); done
+  (( $#todo )) || return 0
+  swiftc -O src/clips.swift -o build/clips-bin
+  for v in $todo; do build/clips-bin ../pic build/clips $v & pids+=($!); done
+  for v in $pids; do wait $v; done
+}
+
 build() {
   mkdir -p build
   rm -rf build/icons build/Tanaka.app build/vsix build/tanaka.vsix
   local pids=() p
-  { swiftc -O src/wallpaper.swift -o build/wallpaper-bin && build/wallpaper-bin pic build/tanaka.heic } & pids+=($!)
+  { swiftc -O src/wallpaper.swift -o build/wallpaper-bin && build/wallpaper-bin ../pic build/tanaka.heic } & pids+=($!)
   { swiftc -O ../icons/draw.swift -o build/icons-bin && build/icons-bin build } & pids+=($!)
   { swiftc src/terminal.swift -o build/terminal-bin && build/terminal-bin vscode/themes/night.json build/Tanaka.terminal } & pids+=($!)
   swiftc -O src/widgets.swift -o build/widgets-bin & pids+=($!)
+  { clips } & pids+=($!)
   for p in $pids; do wait $p; done   # any failure stops the build
 
   local c=build/Tanaka.app/Contents
   mkdir -p $c/MacOS $c/Resources/{folders,cans}
   cp build/widgets-bin $c/MacOS/Tanaka
   cp folders.txt $c/Resources/; cp ../icons/mac.txt $c/Resources/apps.txt; cp -R build/paintings $c/Resources/
+  cp -R build/clips $c/Resources/; cp ../pic/train_{coming,leaving}.mp4 $c/Resources/   # the picture comes from the first, the sound from the second
   sips -Z 256 build/icons/folders/*.png --out $c/Resources/folders >/dev/null
   sips -Z 414 build/icons/cans/*.png --out $c/Resources/cans >/dev/null
   plutil -create xml1 $c/Info.plist
@@ -63,7 +75,10 @@ terminal_default() { osascript -e 'on run a' -e 'tell application "Terminal"' -e
 on() { case $1 in
   wallpaper)
     [[ -f $data/previous-wallpaper ]] || osascript -e 'tell application "System Events" to get picture of desktop 1' > $data/previous-wallpaper
-    cp build/tanaka.heic $data/tanaka.heic; build/wallpaper-bin set $data/tanaka.heic; echo "wallpaper: on" ;;
+    local new=$data/tanaka-$(md5 -q build/tanaka.heic).heic   # new pictures need a new name: macOS goes on showing its own copy of a file it knows
+    cp build/tanaka.heic $new; print -rn -- $new > $data/wallpaper   # the widgets app reads the name from there
+    rm -f $data/tanaka*.heic(Nom[3,-1])   # keep only this one and the one before
+    if build/wallpaper-bin set $new; then echo "wallpaper: on"; else echo "wallpaper: not changed"; fi ;;
   folders) build/icons-bin apply folders ;;
   apps) build/icons-bin apply apps; restart_dock ;;
   widgets)
@@ -106,9 +121,8 @@ esac }
 off() { case $1 in
   wallpaper)
     local old="$(cat $data/previous-wallpaper 2>/dev/null)"
-    [[ -f $old ]] || old=$PWD/pic/general.png   # the original file may have been moved or deleted since
-    build/wallpaper-bin set $old; rm -f $data/previous-wallpaper
-    echo "wallpaper: off" ;;
+    [[ -f $old ]] || old=${PWD:h}/pic/general.png   # the original file may have been moved or deleted since
+    if build/wallpaper-bin set $old; then rm -f $data/previous-wallpaper; echo "wallpaper: off"; else echo "wallpaper: not changed"; fi ;;
   folders) build/icons-bin revert folders ;;
   apps) build/icons-bin revert apps; restart_dock ;;
   widgets) launchctl bootout gui/$UID/local.tanaka.widgets 2>/dev/null || true; rm -rf $app $agent; echo "widgets: off" ;;
