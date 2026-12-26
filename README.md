@@ -8,9 +8,9 @@ Open Terminal, paste this and press Return:
 
     git clone https://github.com/niyamvora/mac_customise.git ~/mac_customise; ~/mac_customise/install kamkhoi
 
-Write `kamakura` instead of `kamkhoi` for the other theme. To switch later, run `~/mac_customise/install kamakura`: the old theme goes off by itself.
+Write `kamakura` instead of `kamkhoi` for the other theme. To switch later, run `~/mac_customise/install kamakura`: the old theme goes off by itself. To get the newest version, run `git -C ~/mac_customise pull` and install again.
 
-It asks for everything at the start and then runs on its own. Kamkhoi took 12 seconds on an M5 Pro, Kamakura about a minute.
+It asks for everything at the start and then runs on its own. Kamkhoi takes about 15 seconds on an M5 Pro, Kamakura about a minute.
 
 - **Your Mac password**, for the icons of apps from the App Store and from installers. Nothing shows while you type it. Control-C skips it, and those apps stay as they are.
 - **Permission to change apps.** If macOS hasn't allowed Terminal to do that yet, the right settings page opens and the text tells you what to switch on.
@@ -19,18 +19,19 @@ It asks for everything at the start and then runs on its own. Kamkhoi took 12 se
 
     ~/mac_customise/uninstall
 
-It lists what is on and asks what should go: app icons, folder icons, wallpaper, VS Code colours, or all of it. Everything it takes off goes back to how it was before, and the rest stays. Keep the `mac_customise` folder until then, because the command is in it.
+It lists what is on and asks what should go: app icons, folder icons, wallpaper, widgets, VS Code colours, or all of it. Everything it takes off goes back to how it was before, and the rest stays. Keep the `mac_customise` folder until then, because the command is in it.
 
 | Theme | What you get | Needs |
 |---|---|---|
-| **Kamkhoi** | A malamute at home and in town: four paintings that change at 6:00, 11:00, 17:15 and 21:00, a pup in every folder, ears and paws on every app | macOS 14 or newer (only tried on macOS 26) |
+| **Kamkhoi** | A malamute at home and in town: four paintings that change at 6:00, 11:00, 17:15 and 21:00, a pup in every folder, ears and paws on every app, and a sign on the desktop that switches the paintings | macOS 14 or newer (only tried on macOS 26) |
 | **Kamakura** | A level crossing by the sea: a wallpaper that follows the clock, desktop widgets, a tram that rolls in as an alarm, a vending machine that opens apps and folders, folder and app icons, VS Code and Terminal colours | macOS 26 and an Apple chip |
 
 Good to know:
 
+- Kamkhoi's sign hangs at the top left of the desktop. Click it for the next painting. The one you pick stays until the next change on the clock, and then the wallpaper follows the day again. Drag the sign wherever you like it.
 - This repo is private, so the first line only works on a Mac that is signed in to a GitHub account with access to it.
 - On a new Mac, macOS first offers to install its command line tools. Accept, wait until they are there, and paste the line again.
-- macOS only changes the wallpaper of the desktop in front. If you use several, go to each one and run `~/mac_customise/themes/kamkhoi/macbook/theme on wallpaper`.
+- macOS only changes the wallpaper of the desktop in front. If you use several, go to each one and run `~/mac_customise/themes/kamkhoi/macbook/theme on wallpaper`. Widgets show on one desktop only.
 - When an app updates, it may get its old icon back. Run the install line again.
 - Icons you chose yourself stay as they are. Apple's own apps, such as Safari, can't be changed. Folders inside other folders stay plain, apart from the ones listed in `shared/folders.txt`.
 - VS Code keeps Kamakura's colours when you switch to Kamkhoi, which has none of its own. Pick them in `uninstall` to take them off.
@@ -41,7 +42,7 @@ Good to know:
 | Folder | What is in it |
 |---|---|
 | `install`, `uninstall` | Put a theme on, take it off again |
-| `shared` | What all themes use: the lists of apps and folders, the symbols, the drawing and wallpaper programs, and `check.zsh`, which tries every install step in a pretend home |
+| `shared` | What all themes use: the lists of apps and folders, the symbols, the drawing and wallpaper programs, the code behind desktop widgets, and `check.zsh`, which tries every install step in a pretend home |
 | `themes/kamkhoi` | Paintings, icon design, and 50 finished app icons in `icons/mac` |
 | [`themes/kamakura/macbook`](themes/kamakura/macbook/README.md) | How to use and change Kamakura on the Mac |
 | `themes/kamakura/android` | One app with the icon pack and four widgets: station clock, battery tram, calendar, weather |

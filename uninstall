@@ -31,7 +31,7 @@ while (( ! $#go )); do
 done
 
 for t in */macbook/theme(N:h:h); do
-  its=(); for p in ${on:*go}; do [[ $(<$state/on/$p) != $t ]] || its+=($p); done
+  its=(); for p in ${on:*go}; do [[ "$(cat $state/on/$p 2>/dev/null)" != $t ]] || its+=($p); done
   (( ! $#its )) || $t/macbook/theme off $its
 done
 is_on; left=(${on:*go})

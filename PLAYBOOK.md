@@ -2,10 +2,10 @@
 
 How we made Kamakura and Kamkhoi, written down so the next theme goes faster. There are two kinds:
 
-- **Simple, like Kamkhoi:** four paintings that change with the time of day, and icons for apps and folders. Mac only. Follow "The short way" below.
+- **Simple, like Kamkhoi:** four paintings that change with the time of day, a sign on the desktop that switches them, and icons for apps and folders. Mac only. Follow "The short way" below.
 - **Full, like Kamakura:** also widgets, an app launcher, VS Code and Terminal colours, and the phones. Follow stages 1 to 3.
 
-Both start as a copy. What all themes use is in `shared/` and isn't copied: the lists of apps and folders, the symbols, the drawing and wallpaper programs, and the installer.
+Both start as a copy. What all themes use is in `shared/` and isn't copied: the lists of apps and folders, the symbols, the drawing and wallpaper programs, the code behind desktop widgets, and the installer.
 
 Checked on 26 December 2026 with macOS 26.6, a Galaxy S25 Ultra on One UI 9, and an iPhone simulator on iOS 26.5.
 
@@ -42,20 +42,19 @@ For a full theme:
 
 Change `harbor` to your theme's name, one lowercase word.
 
-1. Copy Kamkhoi's two files:
+1. Copy Kamkhoi's three files:
 
    ```zsh
    cd ~/Code/miniapp/mac/mac_customise/themes
-   mkdir -p harbor/pics harbor/icons harbor/macbook
-   cp kamkhoi/icons/look.swift harbor/icons/
-   sed 's/Kamkhoi/Harbor/g' kamkhoi/macbook/theme > harbor/macbook/theme
+   mkdir -p harbor/pics harbor/icons harbor/macbook/src
+   for f in icons/look.swift macbook/theme macbook/src/widgets.swift; do sed 's/Kamkhoi/Harbor/g; s/kamkhoi/harbor/g' kamkhoi/$f > harbor/$f; done
    chmod +x harbor/macbook/theme
    ```
 
 2. Put four wide pictures (16:9, 2688 × 1512) in `harbor/pics/`. Four different scenes are fine.
-3. At the top of `harbor/macbook/theme`, give each picture its time and the part of it that shows: left edge, top edge, width. Leave Gemini's sparkle in the bottom right corner out.
-4. Redraw `harbor/icons/look.swift`: `palette` has the colours, `appIcon` draws an app, `folderIcon` and `pattern` draw the folders. Take the colours from the pictures.
-5. Run `harbor/macbook/theme build` and look at the icons in `harbor/macbook/build/icons`. Look at them small too, about 60 pixels, as they are in the Dock.
+3. At the top of `harbor/macbook/theme`, give each picture its time and the part of it that shows: left edge, top edge, width. Leave Gemini's sparkle in the bottom right corner out. Put the same names and times in `phases` in `harbor/macbook/src/widgets.swift`; the build stops if they differ.
+4. Redraw `harbor/icons/look.swift`: `palette` has the colours, `appIcon` draws an app, `folderIcon` and `pattern` draw the folders, and `extras` has the pictures for the sign on the desktop. Take the colours from the pictures. The sign itself is `WindowSign` in `widgets.swift`. For a theme without one, take `widgets` out of `parts` and keep only `mkdir`, `pictures` and the first `wait` loop in `build`.
+5. Run `harbor/macbook/theme build` and look at the icons in `harbor/macbook/build/icons` and the sign in `harbor/macbook/build/preview`. Look at the icons small too, about 60 pixels, as they are in the Dock.
 6. Put it on with `../install harbor`. It takes over from the theme that is on.
 
 ## Stage 1: paintings, colours, icons
@@ -155,7 +154,7 @@ VS Code's dark backgrounds are separate shades. Adjust them by eye in `macbook/v
 
 | What | Where |
 |---|---|
-| Times of day (6:00, 11:00, 17:15, 19:30) | `paintings` at the top of `macbook/theme`, `phases` and the checks at the end of `macbook/src/widgets.swift`, `STARTS` in `android/src/Widget.java`, and the iPhone shortcuts |
+| Times of day (6:00, 11:00, 17:15, 19:30) | `paintings` at the top of `macbook/theme`, `phases` in `macbook/src/widgets.swift`, `STARTS` in `android/src/Widget.java`, and the iPhone shortcuts |
 | Part of the painting the Mac shows | `part` at the top of `macbook/theme` |
 | Clickable objects in the painting | The two `hotspot(…)` lines in `macbook/src/widgets.swift`. Across: (painting pixel − 150) × 0.65. Down: painting pixel × 0.65 |
 | Widget drawings | `StationSign`, `BatteryTram`, `MonthCard`, `WeatherSign`, `BarberPole`, `Machine` in `macbook/src/widgets.swift`; `Clock`, `Tram`, `Month`, `Weather` in `android/src/Widget.java` |
@@ -408,8 +407,8 @@ struct Month: Widget { var body: some WidgetConfiguration { StaticConfiguration(
 ```zsh
 mkdir -p Shared
 { echo "import SwiftUI"
-  awk '/^extension Color/{f=1} /^func nextChange/{f=0} f' ../macbook/src/widgets.swift
-  awk '/^func clock\(/{f=1} /^struct Battery \{/{f=0} f' ../macbook/src/widgets.swift
+  awk '/^extension Color/{f=1} /^func nextChange/{f=0} f' ../../../shared/desk.swift
+  awk '/^let ink/{f=1} /^struct Battery \{/{f=0} f' ../macbook/src/widgets.swift
   echo "struct Battery { var percent = 100, plugged = true }"
   awk '/^struct BatteryTram/{f=1} /^\/\/ MARK: 4\./{f=0} f' ../macbook/src/widgets.swift
 } > Shared/Views.swift

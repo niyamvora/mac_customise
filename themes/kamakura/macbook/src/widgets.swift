@@ -1,66 +1,28 @@
-// Desktop widgets that sit between the wallpaper and your windows, plus the vending machine launcher.
-// widgets                      run
-// widgets --check <dir>        assert the schedule and render every widget at four times of day
+// Desktop widgets that sit between the wallpaper and your windows, plus the vending machine launcher. Compiled together with ../../../shared/desk.swift.
+// Tanaka                               run
+// Tanaka --check <folder> <time>…      test, and draw every widget at four times of day
 import AppKit
 import AVFoundation
 import CoreLocation
 import IOKit.ps
 import SwiftUI
 
-extension Color { init(_ h: Int) { self.init(.sRGB, red: Double(h >> 16) / 255, green: Double(h >> 8 & 255) / 255, blue: Double(h & 255) / 255) } }
 let ink = Color(0x2A2E35), cream = Color(0xF4E6BC), paper = Color(0xF8F1E3), yellow = Color(0xF0A530)
 let red = Color(0xCF4A3C), green = Color(0x2F7D5B), night = Color(0x28375C)
 
-// MARK: time of day. Starts match the wallpaper's schedule in wallpaper.swift.
+// MARK: time of day. The starts have to match the times in `paintings` in the theme script; the build checks it.
 struct Phase: Equatable { let name, kanji, symbol: String; let start: Int; var painting: String { name == "Afternoon" ? "general" : name.lowercased() } }
 let phases = [Phase(name: "Morning", kanji: "朝", symbol: "sunrise.fill", start: 6 * 60),
               Phase(name: "Afternoon", kanji: "昼", symbol: "sun.max.fill", start: 11 * 60),
               Phase(name: "Evening", kanji: "夕方", symbol: "sunset.fill", start: 17 * 60 + 15),
               Phase(name: "Night", kanji: "夜", symbol: "moon.stars.fill", start: 19 * 60 + 30)]
 
-struct Moment {
-    let date: Date, now, prev, next: Phase, progress: Double, look: Phase   // look = the painting on show, normally `now`
-    init(_ date: Date, look: Phase? = nil) {
-        let c = Calendar.current.dateComponents([.hour, .minute], from: date), m = c.hour! * 60 + c.minute!
-        let i = phases.lastIndex { $0.start <= m } ?? 3   // before 6:00 is still last night
-        now = phases[i]; prev = phases[(i + 3) % 4]; next = phases[(i + 1) % 4]; self.date = date; self.look = look ?? now
-        let day = 1440, length = (next.start - now.start + day) % day
-        progress = Double((m - now.start + day) % day) / Double(length)
-    }
+let blendTime = 4.0   // seconds for one painting to turn into the next
+extension Moment {
     var dark: Bool { look.name == "Night" }
     var board: Color { dark ? night : paper }
     var text: Color { dark ? cream : ink }
 }
-
-func nextChange(after d: Date) -> Date { phases.map { Calendar.current.nextDate(after: d, matching: DateComponents(hour: $0.start / 60, minute: $0.start % 60), matchingPolicy: .nextTime)! }.min()! }
-
-/// The painting on show. Follows the schedule; the switch on the weather sign steps ahead, and the next scheduled change puts it back.
-let blendTime = 4.0   // seconds for one painting to turn into the next
-final class Sky: ObservableObject {
-    @Published private(set) var pick: Phase?   // nil = on schedule
-    var paint: (Phase, Bool) -> Void = { _, _ in }   // painting to show, true = back on schedule
-    private let store = UserDefaults.standard
-    func start() {
-        pick = phases.first { $0.name == store.string(forKey: "pick") }
-        tick(); Timer.scheduledTimer(withTimeInterval: 15, repeats: true) { [weak self] _ in self?.tick() }.tolerance = 5
-    }
-    private func tick() { if pick != nil, Date() >= store.object(forKey: "until") as? Date ?? .distantPast { set(nil) } }
-    func flip() { let now = Moment(Date()).now, next = phases[(phases.firstIndex(of: pick ?? now)! + 1) % 4]; set(next == now ? nil : next) }
-    private func set(_ p: Phase?) {
-        store.set(p?.name, forKey: "pick"); store.set(nextChange(after: Date()), forKey: "until")   // survives a restart
-        withAnimation(.easeInOut(duration: blendTime)) { pick = p }
-        paint(p ?? Moment(Date()).now, p == nil)
-    }
-}
-/// Redraws a widget on the minute, and when the painting is switched.
-struct Live<V: View>: View {
-    @ObservedObject var sky: Sky
-    var every = 60.0
-    let make: (Moment) -> V
-    var body: some View { let look = sky.pick; TimelineView(.periodic(from: Calendar.current.startOfDay(for: .now), by: every)) { make(Moment($0.date, look: look)) } }
-}
-
-func clock(_ d: Date) -> String { d.formatted(date: .omitted, time: .shortened) }   // follows the Mac's 12/24-hour setting
 
 struct Board: ViewModifier {
     let m: Moment
@@ -685,7 +647,7 @@ final class MachinePanel: NSPanel {
     override func orderOut(_ sender: Any?) { watch.forEach(NSEvent.removeMonitor); watch = []; super.orderOut(sender) }
 }
 /// Bare wallpaper. Finder's desktop is off (it would bring the loose icons back), so a click here does what macOS did: show the desktop, and again to bring the windows back.
-final class Wallpaper: NSView {
+final class Wallpaper: Backdrop {
     var rightClick: (() -> NSMenu)?
     override func menu(for event: NSEvent) -> NSMenu? { rightClick?() }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
@@ -694,37 +656,6 @@ final class Wallpaper: NSView {
     override func accessibilityRole() -> NSAccessibility.Role? { .button }
     override func accessibilityLabel() -> String? { "Show desktop" }
     override func accessibilityPerformPress() -> Bool { showDesktop(); return true }
-    /// The colours of one painting slowly turn into the next; `set` then swaps the real wallpaper underneath and the copy goes away.
-    func blend(to file: URL, then set: @escaping () -> Void) {
-        wantsLayer = true
-        guard let root = layer, let img = NSImage(contentsOf: file) else { set(); return }
-        let pic = CALayer(); pic.frame = bounds; pic.contents = img; pic.contentsGravity = .resizeAspectFill; pic.masksToBounds = true
-        CATransaction.begin()
-        CATransaction.setCompletionBlock { [weak self] in
-            self?.inFront {
-                set()
-                DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {   // macOS takes a moment to fade its own
-                    CATransaction.begin(); CATransaction.setAnimationDuration(blendTime); CATransaction.setCompletionBlock { pic.removeFromSuperlayer() }
-                    pic.opacity = 0   // out of sight, unless the wait for the desktop outlasted this time of day
-                    CATransaction.commit()
-                }
-            }
-        }
-        root.addSublayer(pic)
-        let fade = CABasicAnimation(keyPath: "opacity"); fade.fromValue = 0; fade.duration = blendTime; fade.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-        pic.add(fade, forKey: nil)
-        CATransaction.commit()
-    }
-    /// macOS keeps a wallpaper for every screen and changes only the one in front, so behind a full-screen app this waits for the desktop to come back.
-    private func inFront(_ act: @escaping () -> Void) {
-        guard let window, !window.isOnActiveSpace else { return act() }
-        let center = NSWorkspace.shared.notificationCenter
-        var seen: NSObjectProtocol?
-        seen = center.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main) { _ in
-            guard window.isOnActiveSpace, let s = seen else { return }
-            center.removeObserver(s); seen = nil; act()
-        }
-    }
     func showDesktop() {   // follows System Settings > Desktop & Dock > "Click wallpaper to show desktop"
         guard UserDefaults(suiteName: "com.apple.WindowManager")?.object(forKey: "EnableStandardClickToShowDesktop") as? Bool != false else { return }
         let c = NSWorkspace.OpenConfiguration(); c.arguments = ["1"]; c.activates = false   // 1 = show desktop. macOS kills it if run directly
@@ -739,23 +670,13 @@ final class App: NSObject, NSApplicationDelegate {
     var machine: MachinePanel?
     var screen: NSScreen { NSScreen.screens.first ?? NSScreen.main! }
 
-    func desktopPanel(_ name: String, _ view: NSView, _ size: NSSize) -> NSPanel {
-        let p = NSPanel(contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        p.level = NSWindow.Level(Int(CGWindowLevelForKey(.desktopIconWindow)) + 1)   // above desktop icons, below every window
-        p.collectionBehavior = [.stationary, .ignoresCycle, .fullScreenNone]   // on the desktop only. On every screen, macOS slides them away with the screen you leave and pops them back at the end
-        p.isOpaque = false; p.backgroundColor = .clear; p.hasShadow = false; p.hidesOnDeactivate = false
-        p.title = "Tanaka \(name)"; p.contentView = view
-        return p
-    }
     @discardableResult func add<V: View>(_ name: String, _ label: String, _ view: V, at origin: @escaping (NSRect, NSSize) -> NSPoint) -> NSPanel {
         let host = ClickThroughHost(rootView: view)
         host.rightClick = { [unowned self] in menu(on: name) }
         let size = host.fittingSize, p = desktopPanel(name, host, size)
         let home = { [unowned self] in origin(screen.visibleFrame, size) }
         p.isMovableByWindowBackground = true
-        p.setFrameOrigin(home())
-        p.setFrameAutosaveName(name)   // remembers where you drag it
-        if !NSScreen.screens.contains(where: { $0.visibleFrame.intersects(p.frame) }) { p.setFrameOrigin(home()) }
+        settle(p, name, home: home())
         panels.append((name, label, p, home))
         return p
     }
@@ -844,13 +765,7 @@ final class App: NSObject, NSApplicationDelegate {
         bare.level = NSWindow.Level(bare.level.rawValue - 1)
         bare.ignoresMouseEvents = UserDefaults(suiteName: "com.apple.finder")?.object(forKey: "CreateDesktop") as? Bool != false   // leave clicks to Finder while it draws the desktop
         hotspots.append((bare, whole)); bare.orderFront(nil)
-        sky.paint = { [unowned self] p, scheduled in
-            let still = Bundle.main.resourceURL!.appending(path: "paintings/\(p.painting).heic"), day = (try? String(contentsOf: URL.applicationSupportDirectory.appending(path: "Tanaka/wallpaper"), encoding: .utf8)) ?? ""   // left there by `theme on wallpaper`
-            let file = scheduled && FileManager.default.fileExists(atPath: day) ? URL(fileURLWithPath: day) : still
-            wallpaper.blend(to: still) {
-                for s in NSScreen.screens { try? NSWorkspace.shared.setDesktopImageURL(file, for: s, options: [:]) }
-            }
-        }
+        sky.paint = wallpaper.show
         placeHotspots(); sky.start(); tram.start()
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [unowned self] _ in placeHotspots() }
     }
@@ -858,26 +773,15 @@ final class App: NSObject, NSApplicationDelegate {
 
 @MainActor func check(_ dir: String) {
     func at(_ h: Int, _ min: Int) -> Moment { Moment(Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 26, hour: h, minute: min))!) }
-    for (h, min, want) in [(0, 0, "Night"), (5, 59, "Night"), (6, 0, "Morning"), (10, 59, "Morning"), (11, 0, "Afternoon"), (17, 14, "Afternoon"), (17, 15, "Evening"), (19, 30, "Night")] {
-        precondition(at(h, min).now.name == want, "\(h):\(min) should be \(want), got \(at(h, min).now.name)")
-    }
-    for (h, min, want) in [(1, 0, 360), (14, 5, 1035), (17, 15, 1170), (20, 0, 360)] {   // a switched painting lasts until the next change
-        let d = Calendar.current.dateComponents([.hour, .minute], from: nextChange(after: at(h, min).date)); precondition(d.hour! * 60 + d.minute! == want, "after \(h):\(min) the next change should be at minute \(want)")
-    }
-    for p in phases { precondition(NSImage(contentsOf: Bundle.main.resourceURL!.appending(path: "paintings/\(p.painting).heic")) != nil, "missing painting: \(p.painting)") }
-    for (from, by, want) in [(1435, 5, 0), (0, -5, 1435), (30, -60, 1410), (1390, 60, 10), (1123, 5, 1125), (1123, -5, 1120)] { precondition(turned(from, by: by) == want, "\(from) turned by \(by) should be \(want)") }
-    for (clip, from, to) in [("coming", 0.561, 9.561), ("leaving", 0.985, 8.6)] { let s = try! sound(of: clip, from, to, peak: 0.5); precondition(abs(s.duration - (to - from)) < 0.1, "train_\(clip).mp4 is shorter than the tram alarm expects") }
-    for f in ["paintings/tram.heic", "clips/coming.mov", "clips/leaving.mov"] { precondition(FileManager.default.fileExists(atPath: Bundle.main.resourceURL!.appending(path: f).path), "missing: \(f)") }
-    precondition(at(19, 30).progress == 0 && abs(at(0, 45).progress - 0.5) < 0.001, "night must run across midnight")
+    for (from, by, want) in [(1435, 5, 0), (0, -5, 1435), (30, -60, 1410), (1390, 60, 10), (1123, 5, 1125), (1123, -5, 1120)] { need(turned(from, by: by) == want, "\(from) turned by \(by) should be \(want)") }
+    for (clip, from, to) in [("coming", 0.561, 9.561), ("leaving", 0.985, 8.6)] { let s = try! sound(of: clip, from, to, peak: 0.5); need(abs(s.duration - (to - from)) < 0.1, "train_\(clip).mp4 is shorter than the tram alarm expects") }
+    for f in ["paintings/tram.heic", "clips/coming.mov", "clips/leaving.mov"] { need(FileManager.default.fileExists(atPath: Bundle.main.resourceURL!.appending(path: f).path), "missing: \(f)") }
     let stock = loadStock(Bundle.main.resourceURL!)
-    precondition(!stock.cans.isEmpty && stock.cans.allSatisfy { $0.icon != nil }, "a can is missing its picture")
-    precondition(!stock.lockers.isEmpty && stock.lockers.allSatisfy { $0.icon != nil && !$0.members.isEmpty && $0.members.allSatisfy { $0.icon != nil } }, "a locker is empty or missing its icon")
+    need(!stock.cans.isEmpty && stock.cans.allSatisfy { $0.icon != nil }, "a can is missing its picture")
+    need(!stock.lockers.isEmpty && stock.lockers.allSatisfy { $0.icon != nil && !$0.members.isEmpty && $0.members.allSatisfy { $0.icon != nil } }, "a locker is empty or missing its icon")
     let sky = try! JSONDecoder().decode(Forecast.self, from: Data(#"{"current":{"time":"x","temperature_2m":24.6,"weather_code":2,"is_day":1},"daily":{"temperature_2m_max":[29.1],"temperature_2m_min":[17.8]}}"#.utf8))
-    precondition(sky.look.text == "Partly cloudy")
-    func save<V: View>(_ v: V, _ name: String) {
-        let r = ImageRenderer(content: v); r.scale = 2
-        try! NSBitmapImageRep(cgImage: r.cgImage!).representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: "\(dir)/\(name).png"))
-    }
+    need(sky.look.text == "Partly cloudy", "weather code 2 should be partly cloudy")
+    func save<V: View>(_ v: V, _ name: String) { png(v, "\(dir)/\(name).png") }
     for (tag, m, b) in [("morning", at(8, 20), Battery(percent: 64, plugged: false)), ("general", at(14, 5), Battery(percent: 100, plugged: true)), ("evening", at(18, 10), Battery(percent: 41, plugged: true)), ("night", at(22, 47), Battery(percent: 14, plugged: false))] {
         save(StationSign(m: m), "\(tag)-clock"); save(MonthCard(m: m), "\(tag)-calendar"); save(BatteryTram(m: m, b: b), "\(tag)-tram"); save(WeatherSign(m: m, f: sky, note: "", tap: {}, flip: {}), "\(tag)-weather")
         save(PlayingSign(m: m, title: "Plastic Love", artist: "Mariya Takeuchi", playing: true, turning: false, tap: {}), "\(tag)-playing")
@@ -890,12 +794,4 @@ final class App: NSObject, NSApplicationDelegate {
     print("check passed")
 }
 
-let app = NSApplication.shared
-if CommandLine.arguments.count > 2, CommandLine.arguments[1] == "--check" {
-    MainActor.assumeIsolated { check(CommandLine.arguments[2]) }
-} else {
-    let delegate = App()
-    app.delegate = delegate
-    app.setActivationPolicy(.accessory)
-    app.run()
-}
+@main enum Main { @MainActor static func main() { launch(App(), check: check) } }

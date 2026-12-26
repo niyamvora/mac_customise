@@ -2,18 +2,24 @@
 # theme build | on [part] | off [part]          the shared part is in ../../../shared/theme.zsh
 cd "${0:A:h}"
 title=Kamkhoi needs=14
-parts=(wallpaper folders apps)
+parts=(wallpaper folders widgets apps)
 data=~/Library/"Application Support"/Kamkhoi
+app=~/Applications/Kamkhoi.app id=local.kamkhoi.widgets
 
-# When each painting comes on, and the part of it that shows: left edge, top edge, width. macOS changes them by itself.
+# When each painting comes on, and the part of it that shows: left edge, top edge, width. macOS changes them by itself. Keep the times in step with `phases` in src/widgets.swift.
 # They are four different scenes, so one replaces the other at once (blend=0). The parts leave out the sparkle in the bottom right corner.
 blend=0
 paintings=(6:00=../pics/morning.png@60,0,2328 11:00=../pics/general.png@180,0,2328 17:15=../pics/evening.png@190,0,2328 21:00=../pics/night.png@0,110,2128)
 
 build() {
-  mkdir -p build
-  local pids=() p; pictures
+  local r=build/Kamkhoi.app/Contents/Resources/pup pids=() p
+  rm -rf build/Kamkhoi.app; mkdir -p $r build/paintings
+  pictures; widgets
   for p in $pids; do wait $p; done   # any failure stops the build
+  pids=(); for p in $paintings; do build/wallpaper-bin still build/paintings/${${p%@*}:t:r}.heic ${p#*=} & pids+=($!); done   # each one on its own, for the sign on the desktop
+  for p in $pids; do wait $p; done
+  sips -Z 414 build/icons/pup/*.png --out $r >/dev/null
+  bundle
 }
 
 source ../../../shared/theme.zsh

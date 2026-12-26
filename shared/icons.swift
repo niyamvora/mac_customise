@@ -1,5 +1,5 @@
 // Draws a theme's icons and puts them on apps and folders. Compiled together with the theme's icons/look.swift, which brings
-// palette, ink, appIcon, folderStyles, folderIcon, emblem, canIcon and packIcon.
+// palette, ink, appIcon, folderStyles, folderIcon, emblem, extras and packIcon.
 // usage: icons build | android | apply folders|apps <record> | revert folders|apps <record>     (run from a theme's macbook/ or android/)
 import AppKit
 import SwiftUI
@@ -10,6 +10,7 @@ let shared = "../../../shared/"
 func hex(_ h: Int) -> CGColor { CGColor(srgbRed: CGFloat(h >> 16) / 255, green: CGFloat(h >> 8 & 255) / 255, blue: CGFloat(h & 255) / 255, alpha: 1) }
 func isLight(_ c: CGColor) -> Bool { let p = c.components!; return p[0] * 0.3 + p[1] * 0.59 + p[2] * 0.11 > 0.58 }
 func rounded(_ r: CGRect, _ radius: CGFloat) -> CGPath { RoundedRectangle(cornerRadius: radius, style: .continuous).path(in: r).cgPath }
+typealias Drawing = (name: String, draw: () -> CGImage)
 func colour(_ name: String) -> CGColor { guard let c = palette[name] else { fatalError("no colour called '\(name)'") }; return c }
 
 /// 1024pt canvas, origin top-left.
@@ -124,14 +125,14 @@ func short(_ paths: [String]) -> String { paths.map { (($0 as NSString).lastPath
         let a = Array(CommandLine.arguments.dropFirst())
         switch a.first {
         case "build":
-            func save(_ kind: String, _ list: [(name: String, draw: () -> CGImage)]) throws {
+            func save(_ kind: String, _ list: [Drawing]) throws {
                 try fm.createDirectory(atPath: "build/icons/\(kind)", withIntermediateDirectories: true)
                 DispatchQueue.concurrentPerform(iterations: list.count) { n in try! png(list[n].draw()).write(to: URL(fileURLWithPath: "build/icons/\(kind)/\(list[n].name).png")) }
                 print("\(kind): \(list.count) icons")
             }
             try save("folders", folders.filter { !$0[0].hasSuffix("/*") }.map { r in (r[0].replacingOccurrences(of: "/", with: "_"), { folderIcon(r[1], r[2]) }) })
             try save("apps", apps.map { r in (r[0], { appIcon(r[1], r[2]) }) })
-            if let canIcon { try save("cans", apps.filter { $0.count > 3 && !$0[3].isEmpty }.map { r in (r[0], { canIcon(r[1], r[2]) }) }) }
+            for (kind, list) in extras { try save(kind, list) }
         case "android":   // the same signs without the Mac's margin; drawable names come from the package
             // plus three of its own: the pack's icon, and the blank sign, light and dark, for folders and for apps missing from the list
             let list = rows("../icons/android.txt") + [["pack_icon", ""] + packIcon, ["pack_blank", "", "paper", "text: "], ["pack_blank_night", "", "night", "text: "]]

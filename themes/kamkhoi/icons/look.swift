@@ -8,7 +8,8 @@ let palette: [String: CGColor] = [
     "sky": hex(0x9DBBC6), "sage": hex(0xA3B585), "blush": hex(0xEBA39F), "brick": hex(0xB27B52), "grey": hex(0xB3A79A), "night": hex(0x34415F), "ink": hex(0x454A57)]   // box, floor tiles, tongue, wood, paving, jumper, coat
 let emblem = "paw"                      // on folders that have no symbol of their own
 let packIcon = ["yellow", "paw"]        // the Android pack's own icon
-let canIcon: ((String, String) -> CGImage)? = nil
+/// For the sign on the desktop, macbook/src/widgets.swift: the pup in every mood, and the paws it rests on the edge.
+let extras: [String: [Drawing]] = ["pup": [Mood.awake, .asleep, .happy].map { mood in ("\(mood)", { canvas { head(mood, on: $0) } }) } + [("paws", { canvas { paw(256, 434, 0.86, on: $0); paw(768, 434, 0.86, on: $0) } })]]
 
 // MARK: tools
 func P(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x, y: y) }

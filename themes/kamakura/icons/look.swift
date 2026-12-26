@@ -86,7 +86,8 @@ func folderIcon(_ style: String, _ name: String) -> CGImage {
 }
 
 // MARK: cans, for the vending machine
-let canIcon: ((String, String) -> CGImage)? = { color, name in
+let extras: [String: [Drawing]] = ["cans": apps.filter { $0.count > 3 && !$0[3].isEmpty }.map { r in (r[0], { canIcon(r[1], r[2]) }) }]
+func canIcon(_ color: String, _ name: String) -> CGImage {
     let base = colour(color)
     return canvas { c in
         let can = CGMutablePath()

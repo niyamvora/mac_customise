@@ -1,8 +1,9 @@
 # What every theme can do. A theme's own `theme` script goes to its folder, sets the names below, and then reads this file.
 #   title       its name
 #   needs       the oldest macOS it runs on, and chip=arm64 if it needs an Apple chip
-#   parts       what it switches, in this order. wallpaper, folders and apps are here; for any other part X it brings on-X and off-X
+#   parts       what it switches, in this order. wallpaper, folders, widgets and apps are here; for any other part X it brings on-X and off-X
 #   data        where its files go
+#   app, id     only with widgets: the app that shows them, named like the folder in `data`, and its identifier
 #   paintings   time=file.png@left,top,width (see wallpaper.swift), and blend: minutes in which one turns into the next
 #   build       a function that makes everything in build/, with `pictures` for the wallpaper and the icons
 #   leftovers   only if needed: a function that throws away what its parts keep for the next time
@@ -17,6 +18,16 @@ quiet() { "$@" 2> >(grep -v CoreSVG >&2) }   # macOS complains about one of the 
 pictures() {   # in the background: the caller waits for $pids
   { swiftc -O $shared/wallpaper.swift -o build/wallpaper-bin && build/wallpaper-bin build build/wallpaper.heic $blend $paintings } & pids+=($!)
   { swiftc -O $shared/icons.swift ../icons/look.swift -o build/icons-bin && quiet build/icons-bin build } & pids+=($!)
+}
+widgets() { swiftc -O $shared/desk.swift src/widgets.swift -o build/widgets-bin & pids+=($!) }
+bundle() {   # [key=text]…   makes the app from widgets-bin, build/paintings (each one on its own) and what the theme has put in its Resources, and lets it test itself
+  local c=build/${app:t}/Contents name=${app:t:r} kv
+  mkdir -p $c/{MacOS,Resources} build/preview; cp build/widgets-bin $c/MacOS/$name; cp -R build/paintings $c/Resources/
+  plutil -create xml1 $c/Info.plist
+  for kv in CFBundleIdentifier=$id CFBundleName=$name CFBundleExecutable=$name CFBundlePackageType=APPL CFBundleShortVersionString=1.1 $@; do plutil -insert ${kv%%=*} -string ${kv#*=} $c/Info.plist; done
+  plutil -insert LSUIElement -bool true $c/Info.plist
+  codesign --force --sign - -r="designated => identifier \"$id\"" build/${app:t} 2>/dev/null   # a fixed identity rule, so macOS keeps the permissions you grant across rebuilds
+  $c/MacOS/$name --check build/preview ${paintings%%=*}
 }
 
 # Everything that needs you comes first, so that the rest can run on its own.
@@ -60,6 +71,26 @@ off-wallpaper() {
 }
 on-folders() { stale=1; quiet build/icons-bin apply folders $state/icons.txt }
 off-folders() { stale=1; quiet build/icons-bin revert folders $state/icons.txt || stuck=1 }
+stop_widgets() {
+  launchctl bootout gui/$UID/$id 2>/dev/null || true
+  # a painting that was picked by hand is a file in the app, so go back to the one that follows the clock
+  ! defaults delete $id pick 2>/dev/null || [[ "$(cat $state/on/wallpaper 2>/dev/null)" != $theme ]] || build/wallpaper-bin set "$(<$data/wallpaper)" ||
+    echo "wallpaper: still the painting you picked. Go to your desktop and run: ${PWD}/theme on wallpaper"
+}
+on-widgets() {   # an app that starts when you log in
+  local agent=~/Library/LaunchAgents/$id.plist i
+  stop_widgets
+  mkdir -p ${app:h} ${agent:h}; rm -rf $app; ditto build/${app:t} $app
+  plutil -create xml1 $agent
+  plutil -insert Label -string $id $agent
+  plutil -insert ProgramArguments -json "[\"$app/Contents/MacOS/${app:t:r}\"]" $agent
+  plutil -insert RunAtLoad -bool true $agent
+  plutil -insert LimitLoadToSessionType -string Aqua $agent
+  # bootout finishes in the background, so the first bootstrap can lose the race
+  for i in 1 2 3 4 5; do launchctl bootstrap gui/$UID $agent 2>/dev/null && break; sleep 1; done
+  launchctl print gui/$UID/$id >/dev/null && echo "widgets: on"
+}
+off-widgets() { stop_widgets; rm -rf $app ~/Library/LaunchAgents/$id.plist; echo "widgets: off" }
 app_icons() {
   password $1; stale=1
   quiet build/icons-bin $1 apps $state/icons.txt || [[ $1 == revert ]]   # what macOS did not let go is counted below
@@ -116,6 +147,9 @@ case $what in
   install) install ;;
   on) [[ -x build/icons-bin && -x build/wallpaper-bin ]] || build; on $which ;;
   off) [[ -x build/icons-bin && -x build/wallpaper-bin ]] || { mkdir -p build; pids=(); pictures; wait }; off $which ;;
-  forget) (( ! $+functions[leftovers] )) || leftovers; rm -rf ${data:?} ;;   # `uninstall`, once nothing is on any more
+  forget)   # `uninstall`, once nothing is on any more
+    (( ! $+functions[leftovers] )) || leftovers
+    [[ -z $id ]] || { defaults delete $id 2>/dev/null || true; rm -rf ~/Library/{Caches,HTTPStorages}/$id }
+    rm -rf ${data:?} ;;
   *) echo "theme build            redraw everything after changing a list, a painting or a colour\ntheme on  [part]…      apply (no part = everything)\ntheme off [part]…      put back what was there before\nparts: $parts" ;;
 esac

@@ -58,18 +58,19 @@ case $1 in
 fresh)
   ok "an unknown name is refused, with the list" '! run nothing && [[ "$(tail -1 $CHECK/out)" == *kamakura*kamkhoi* ]]'
   ok "uninstall without a theme does nothing" 'remove && clean'
-  ok "kamkhoi goes on" 'run kamkhoi && themed && [[ $(cat $state/on/*) == kamkhoi$'"'\\n'"'kamkhoi$'"'\\n'"'kamkhoi && $(<$CHECK/picture) == *Kamkhoi/kamkhoi-*.heic && -f $(<$CHECK/picture) ]]'
+  ok "kamkhoi goes on" 'run kamkhoi && themed && [[ $(print $state/on/*(:t)) == "apps folders wallpaper widgets" && $(sort -u $state/on/*) == kamkhoi && -d $HOME/Applications/Kamkhoi.app && $(<$CHECK/picture) == *Kamkhoi/kamkhoi-*.heic && -f $(<$CHECK/picture) ]]'
   ok "projects under git and documents get no icon" '[[ ! -e "$HOME/Desktop/Project$icon" && ! -e "$HOME/Desktop/Letter.rtfd$icon" ]]'
   ok "icons that somebody chose stay" '[[ ! -s "$HOME/Desktop/With Its Own$icon" && ! -s "$CHECK/Applications/With Its Own.app$icon" ]]'
   ok "a second time is fine too" 'run kamkhoi && themed'
   ok "uninstall and just Return changes nothing" 'print | remove && themed'
-  ok "uninstall asks again after a wrong number, and takes off only what was picked" 'print "9\n2" | remove && [[ ! -e "$HOME/Documents$icon" && ! -e "$HOME/Desktop/Holiday$icon" && -f "$CHECK/Applications/Google Chrome.app$icon" && $(<$CHECK/picture) == *kamkhoi-* && $(print $state/on/*(:t)) == "apps wallpaper" ]]'
+  ok "uninstall asks again after a wrong number, and takes off only what was picked" 'print "9\n2" | remove && [[ ! -e "$HOME/Documents$icon" && ! -e "$HOME/Desktop/Holiday$icon" && -f "$CHECK/Applications/Google Chrome.app$icon" && $(<$CHECK/picture) == *kamkhoi-* && $(print $state/on/*(:t)) == "apps wallpaper widgets" ]]'
+  ok "without the sign, a painting picked by hand makes way for the one of the hour" 'print -rn $HOME/Applications/Kamkhoi.app/night.heic > $CHECK/picture; remove widgets && [[ $(<$CHECK/picture) == *Kamkhoi/kamkhoi-* && ! -e $HOME/Applications/Kamkhoi.app ]]'
   ok "uninstall all puts everything back and leaves nothing" 'print all | remove && clean' ;;
 switch)
   ok "kamakura goes on" 'run kamakura && themed && [[ -d $HOME/Applications/Tanaka.app && $(<$CHECK/profile) == Tanaka ]] && grep -q "Tanaka Midnight" $settings'
-  ok "kamkhoi takes over" 'run kamkhoi && themed && [[ $(<$state/on/apps) == kamkhoi && ! -e $HOME/Applications/Tanaka.app && $(<$CHECK/profile) == Basic ]]'
+  ok "kamkhoi takes over" 'run kamkhoi && themed && [[ $(<$state/on/apps) == kamkhoi && $(print $HOME/Applications/*.app(:t)) == Kamkhoi.app && $(<$CHECK/profile) == Basic ]]'
   ok "VS Code keeps its colours" 'grep -q "Tanaka Midnight" $settings && [[ $(<$state/on/code) == kamakura ]]'
-  ok "uninstall takes only VS Code off" 'remove code && themed && cmp -s $settings $CHECK/settings'
+  ok "uninstall takes only VS Code off" 'remove code && themed && cmp -s $settings $CHECK/settings && ! grep -q "no such file" $CHECK/out'
   ok "without the password, that app stays on the list" '! REFUSE=password remove all && [[ $(print $state/on/*(:t)) == apps && -f "$CHECK/Applications/Google Chrome.app$icon" && ! -e "$CHECK/Applications/Not In The List.app$icon" ]]'
   ok "with it, everything is back and nothing is left" 'remove all && clean && grep -q "delete settings set" $CHECK/log'
   print '{\n  "workbench.iconTheme": null\n}' > $settings; cp $settings $CHECK/settings
@@ -88,7 +89,7 @@ refused)
   chmod a-w "$CHECK/Applications/Visual Studio Code.app"   # as if macOS did not let this Terminal change apps
   mv "$CHECK/Applications/Visual Studio Code.app" $CHECK/Applications/A.app
   export REFUSE=password
-  ok "it goes on without a password and without the apps" 'print -n s | script -q $CHECK/out $here/install kamkhoi >/dev/null; [[ $(print $state/on/*(:t)) == "folders wallpaper" ]] && grep -q "Going on without it" $CHECK/out && grep -q "App Management" $CHECK/out'
+  ok "it goes on without a password and without the apps" 'print -n s | script -q $CHECK/out $here/install kamkhoi >/dev/null; [[ $(print $state/on/*(:t)) == "folders wallpaper widgets" ]] && grep -q "Going on without it" $CHECK/out && grep -q "App Management" $CHECK/out'
   ok "folders and wallpaper are on, apps are not" '[[ -f "$HOME/Documents$icon" && $(<$CHECK/picture) == *kamkhoi-* && ! -e "$CHECK/Applications/Not In The List.app$icon" ]]'
   ok "uninstall all puts everything back and leaves nothing" 'remove all && clean' ;;
 *) echo "no check called '$1'"; exit 2 ;;
