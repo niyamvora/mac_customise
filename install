@@ -1,0 +1,10 @@
+#!/bin/zsh
+# Puts a theme on this Mac, or takes it off again. Paste this into Terminal:
+#   git clone https://github.com/niyamvora/mac_customise.git ~/mac_customise; ~/mac_customise/install kamkhoi
+cd "${0:A:h}/themes"
+themes=(*/macbook/theme(N:h:h)) now=$(cat ~/Library/"Application Support"/mac_customise/theme 2>/dev/null)
+if [[ $1 == off ]]; then
+  [[ -n $now ]] || { echo "No theme is on."; exit 0 }
+  exec $now/macbook/theme off
+elif (( $themes[(Ie)$1] )); then exec $1/macbook/theme install
+else echo "Which one? Type one of these after the command: $themes off"; exit 2; fi

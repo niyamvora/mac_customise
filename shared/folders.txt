@@ -1,0 +1,41 @@
+# folder | colour | symbol (as in apps.txt) | locker, only for themes with a vending machine
+# colours: green yellow stripes sky brick night sage blush. Each theme paints them in its own way.
+# Rows for folders that a Mac doesn't have are skipped. "/*" stands for all other folders in there.
+# Lockers only point at folders. Nothing is ever moved.
+# Folders that share a locker name open as a group; an "@" row draws that group's own door.
+~/Code                                       | yellow  | chevron.left.forwardslash.chevron.right  | Code
+~/Downloads                                  | sky     | arrow.down                               | Downloads
+~/Documents                                  | green   | doc.text.fill                            | Documents
+@Research                                    | brick   | chart.line.uptrend.xyaxis                | Research
+~/Desktop/HD FIre                            | brick   | flame.fill                               | Research
+~/Desktop/untitled folder/Interach Building  | blush   | building.2.fill                          | Research
+~/Desktop/untitled folder/RNIT               | green   | tram.fill                                | Research
+~/Desktop/untitled folder/shalimar           | sage    | leaf.fill                                | Research
+~/Desktop/untitled folder/Suntech Reality    | yellow  | house.fill                               | Research
+~/Desktop/Vraj                               | night   | shippingbox.fill                         | Research
+~/Desktop/untitled folder                    | green   | questionmark                             | Research
+~/Desktop/Desktop/Ardee Industries           | brick   | gearshape.2.fill                         | Research
+~/Desktop/Desktop/Godawari                   | night   | bolt.fill                                | Research
+~/Desktop/Desktop/Sandur Manganese           | yellow  | mountain.2.fill                          | Research
+~/Desktop/Desktop/Tenneco                    | blush   | car.fill                                 | Research
+~/Desktop/Desktop/VTL                        | sage    | chart.bar.fill                           | Research
+@Travel                                      | sky     | airplane                                 | Travel
+~/Desktop/Vietnam_Jayraj                     | sky     | airplane                                 | Travel
+~/Desktop/Desktop/Vietnam dr bhavin          | sage    | map.fill                                 | Travel
+~/Desktop/Desktop/Japan                      | stripes | tram.fill                                | Travel
+~/Desktop/Desktop/Korea                      | blush   | suitcase.fill                            | Travel
+~/Desktop/Duong                              | sage    | person.fill                              | Duong
+~/Desktop/Expenses                           | stripes | indianrupeesign                          | Expenses
+~/Desktop                                    | night   | menubar.dock.rectangle                   | Desktop
+# --- icon only, not in a locker
+~/Pictures                                   | blush   | photo.fill                               |
+~/Movies                                     | night   | film.fill                                |
+~/Music                                      | stripes | music.note                               |
+~/Applications                               | brick   | square.grid.2x2.fill                     |
+~/Public                                     | sky     | person.2.fill                            |
+~/Developer                                  | yellow  | hammer.fill                              |
+~/Backups                                    | night   | clock.arrow.circlepath                   |
+~/Desktop/Desktop                            | green   | tray.full.fill                           |
+~/Desktop/Video                              | night   | play.fill                                |
+# --- everything else on the desktop
+~/Desktop/*                                  | *       | *                                        |

@@ -1,6 +1,7 @@
-# app name | colour | glyph (file in glyphs/, "text:XY", or an SF Symbol name) | can label
-# colours: green forest cream paper yellow red blue sky sage blush brick grey night ink
-# Rows with a can label are stocked in the vending machine, six to a shelf, in this order.
+# app name | colour | symbol (file in glyphs/, "text:XY", or an SF Symbol name) | can label
+# colours: green forest cream paper yellow red blue sky sage blush brick grey night ink. Each theme has its own shade of them.
+# Apps that aren't listed get their own icon on a light sign.
+# Rows with a can label are stocked in Kamakura's vending machine, six to a shelf, in this order.
 # Apple's own apps cannot be re-iconed (macOS locks them) but can still have a can.
 Google Chrome                  | yellow | googlechrome         | Chrome
 Firefox                        | red    | firefoxbrowser       | Firefox

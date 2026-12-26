@@ -8,7 +8,7 @@ tools=$(print -l $sdk/build-tools/*(/On) | head -1); platform=$(print -l $sdk/pl
 export JAVA_HOME=${JAVA_HOME:-"/Applications/Android Studio.app/Contents/jbr/Contents/Home"}
 out=build; mkdir -p $out/res/{drawable-nodpi,xml,values} $out/assets $out/classes
 
-swiftc -O ../icons/draw.swift -o $out/draw && $out/draw android 2>/dev/null
+swiftc -O ../../../shared/icons.swift ../icons/look.swift -o $out/draw && $out/draw android 2>/dev/null
 python3 - <<'P'
 import re, pathlib, shutil
 from xml.sax.saxutils import quoteattr, escape

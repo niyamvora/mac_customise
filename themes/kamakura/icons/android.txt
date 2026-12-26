@@ -1,4 +1,4 @@
-# component | app name | colour | glyph (file in glyphs/, or text:XY). Same colours as mac.txt
+# component | app name | colour | glyph (file in shared/glyphs/, or text:XY). Same colours as shared/apps.txt
 # To add an app: adb shell cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER
 ai.perplexity.app.android/ai.perplexity.app.android.ui.main.MainActivity | Perplexity | ink | perplexity
 ai.unikon.app.unikon/ai.unikon.app.unikon.MainActivity | Unikon.ai | night | text:U

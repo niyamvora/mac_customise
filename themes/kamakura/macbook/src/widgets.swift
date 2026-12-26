@@ -353,6 +353,7 @@ func loadStock(_ dir: URL) -> Stock {
         let i = stock.lockers.firstIndex { $0.id == r[3] } ?? { stock.lockers.append(Locker(id: r[3], icon: icon, members: [])); return stock.lockers.count - 1 }()
         if !r[0].hasPrefix("@") { stock.lockers[i].members.append(Slot(id: (r[0] as NSString).expandingTildeInPath, label: (r[0] as NSString).lastPathComponent, icon: icon)) }
     }
+    stock.lockers.removeAll { $0.members.isEmpty }   // a group whose folders this Mac doesn't have
     return stock
 }
 
@@ -634,6 +635,8 @@ struct Timetable: View {
 /// An invisible button over something in the painting. Plain AppKit so hover works while another app is active.
 final class Hotspot: NSView {
     let label: String, action: () -> Void
+    var rightClick: (() -> NSMenu)?
+    override func menu(for event: NSEvent) -> NSMenu? { rightClick?() }
     private var hover = false { didSet { needsDisplay = true } }
     init(_ label: String, _ action: @escaping () -> Void) { self.label = label; self.action = action; super.init(frame: .zero); setAccessibilityElement(true); setAccessibilityRole(.button); setAccessibilityLabel(label) }
     required init?(coder: NSCoder) { fatalError() }
@@ -656,7 +659,17 @@ final class Hotspot: NSView {
 }
 
 // MARK: windows
-final class ClickThroughHost<V: View>: NSHostingView<V> { override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true } }
+final class ClickThroughHost<V: View>: NSHostingView<V> {
+    var rightClick: (() -> NSMenu)?
+    override func menu(for event: NSEvent) -> NSMenu? { rightClick?() ?? super.menu(for: event) }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+}
+final class Item: NSMenuItem {
+    private let act: () -> Void
+    init(_ title: String, ticked: Bool = false, _ act: @escaping () -> Void) { self.act = act; super.init(title: title, action: #selector(run), keyEquivalent: ""); target = self; state = ticked ? .on : .off }
+    required init(coder: NSCoder) { fatalError() }
+    @objc private func run() { act() }
+}
 final class MachinePanel: NSPanel {
     override var canBecomeKey: Bool { true }
     override func cancelOperation(_ sender: Any?) { orderOut(nil) }   // Esc
@@ -673,6 +686,8 @@ final class MachinePanel: NSPanel {
 }
 /// Bare wallpaper. Finder's desktop is off (it would bring the loose icons back), so a click here does what macOS did: show the desktop, and again to bring the windows back.
 final class Wallpaper: NSView {
+    var rightClick: (() -> NSMenu)?
+    override func menu(for event: NSEvent) -> NSMenu? { rightClick?() }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override func mouseDown(with event: NSEvent) { showDesktop() }
     override func isAccessibilityElement() -> Bool { true }
@@ -718,7 +733,7 @@ final class Wallpaper: NSView {
 }
 
 final class App: NSObject, NSApplicationDelegate {
-    var panels: [(panel: NSPanel, home: () -> NSPoint)] = [], hotspots: [(panel: NSPanel, art: NSRect)] = []
+    var panels: [(name: String, label: String, panel: NSPanel, home: () -> NSPoint)] = [], hotspots: [(panel: NSPanel, art: NSRect)] = []
     let sky = Sky(), wallpaper = Wallpaper(), weather = Weather(), music = NowPlaying(), stock = loadStock(Bundle.main.resourceURL!)
     lazy var tram = Tram(on: wallpaper)
     var machine: MachinePanel?
@@ -732,27 +747,46 @@ final class App: NSObject, NSApplicationDelegate {
         p.title = "Tanaka \(name)"; p.contentView = view
         return p
     }
-    @discardableResult func add<V: View>(_ name: String, _ view: V, hidden: Bool = false, at origin: @escaping (NSRect, NSSize) -> NSPoint) -> NSPanel {
-        let host = ClickThroughHost(rootView: view.contextMenu {
-            Button("Open vending machine") { [weak self] in self?.showMachine() }
-            Button("Reset widget positions") { [weak self] in self?.reset() }
-            Button("Quit widgets") { NSApp.terminate(nil) }
-        })
+    @discardableResult func add<V: View>(_ name: String, _ label: String, _ view: V, at origin: @escaping (NSRect, NSSize) -> NSPoint) -> NSPanel {
+        let host = ClickThroughHost(rootView: view)
+        host.rightClick = { [unowned self] in menu(on: name) }
         let size = host.fittingSize, p = desktopPanel(name, host, size)
         let home = { [unowned self] in origin(screen.visibleFrame, size) }
         p.isMovableByWindowBackground = true
         p.setFrameOrigin(home())
         p.setFrameAutosaveName(name)   // remembers where you drag it
         if !NSScreen.screens.contains(where: { $0.visibleFrame.intersects(p.frame) }) { p.setFrameOrigin(home()) }
-        if !hidden { p.orderFront(nil) }   // shown and hidden again, it would stay behind on whichever screen is in front right now
-        panels.append((p, home))
+        panels.append((name, label, p, home))
         return p
     }
-    func reset() { for (p, home) in panels { p.setFrameOrigin(home()) } }
+    func reset() { for w in panels { w.panel.setFrameOrigin(w.home()) } }
+
+    // MARK: which widgets show
+    var hidden: Set<String> {
+        get { Set(UserDefaults.standard.stringArray(forKey: "hidden") ?? []) }
+        set { UserDefaults.standard.set(newValue.sorted(), forKey: "hidden"); refresh() }
+    }
+    func refresh() {
+        for w in panels {
+            let on = !hidden.contains(w.name) && (w.name != "playing" || !music.app.isEmpty)
+            if on != w.panel.isVisible { if on { w.panel.orderFront(nil) } else { w.panel.orderOut(nil) } }
+        }
+    }
+    /// The right-click menu: hide this one, or tick any of them on and off. It is also on the bare wallpaper and in the painting, so that hidden widgets can always come back.
+    func menu(on name: String? = nil) -> NSMenu {
+        let m = NSMenu()
+        if let w = panels.first(where: { $0.name == name }) { m.addItem(Item("Hide \(w.label)") { [unowned self] in hidden.insert(w.name) }); m.addItem(.separator()) }
+        for w in panels { m.addItem(Item(w.label, ticked: !hidden.contains(w.name)) { [unowned self] in hidden.formSymmetricDifference([w.name]) }) }
+        m.addItem(.separator())
+        if hidden.isEmpty { m.addItem(Item("Hide All") { [unowned self] in hidden = Set(panels.map(\.name)) }) } else { m.addItem(Item("Show All") { [unowned self] in hidden = [] }) }
+        m.addItem(Item("Reset Positions") { [unowned self] in reset() })
+        return m
+    }
 
     /// `art` is in points on the 1512x982 painting, from its top left. The painting fills the screen, centred, like macOS draws it.
     @discardableResult func hotspot(_ label: String, _ art: NSRect, hidden: Bool = false, _ action: @escaping () -> Void) -> NSPanel {
-        let p = desktopPanel(label, Hotspot(label, action), art.size)
+        let spot = Hotspot(label, action), p = desktopPanel(label, spot, art.size)
+        spot.rightClick = { [unowned self] in menu() }
         hotspots.append((p, art)); if !hidden { p.orderFront(nil) }; return p
     }
     func placeHotspots() {
@@ -777,22 +811,23 @@ final class App: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ n: Notification) {
         let left = 96.0, gap = 14.0
-        add("clock", Live(sky: sky) { StationSign(m: $0) }) { s, z in NSPoint(x: s.minX + left, y: s.maxY - 20 - z.height) }
-        add("calendar", Live(sky: sky) { MonthCard(m: $0) }) { s, z in NSPoint(x: s.minX + left + 372 + gap, y: s.maxY - 20 - z.height) }
+        add("clock", "Clock", Live(sky: sky) { StationSign(m: $0) }) { s, z in NSPoint(x: s.minX + left, y: s.maxY - 20 - z.height) }
+        add("calendar", "Calendar", Live(sky: sky) { MonthCard(m: $0) }) { s, z in NSPoint(x: s.minX + left + 372 + gap, y: s.maxY - 20 - z.height) }
         if Battery.read() != nil {
-            add("tram", Live(sky: sky, every: 10) { BatteryTram(m: $0, b: Battery.read() ?? Battery()) }) { s, z in NSPoint(x: s.minX + left, y: s.maxY - 20 - 168 - gap - z.height) }
+            add("tram", "Battery", Live(sky: sky, every: 10) { BatteryTram(m: $0, b: Battery.read() ?? Battery()) }) { s, z in NSPoint(x: s.minX + left, y: s.maxY - 20 - 168 - gap - z.height) }
         }
         struct LiveWeather: View { @ObservedObject var w: Weather; let sky: Sky; var body: some View { Live(sky: sky) { WeatherSign(m: $0, f: w.forecast, note: w.note, tap: w.tapped, flip: sky.flip) } } }
         struct LivePlaying: View { @ObservedObject var p: NowPlaying; let sky: Sky; var body: some View { Live(sky: sky) { PlayingSign(m: $0, title: p.title, artist: p.artist, playing: p.playing, turning: p.playing && p.visible, tap: p.toggle) } } }
-        add("weather", LiveWeather(w: weather, sky: sky)) { s, z in NSPoint(x: s.maxX - 48 - z.width, y: s.maxY - 20 - z.height) }
-        add("vending", Live(sky: sky) { [unowned self] in VendingSign(m: $0, cans: stock.cans, tap: showMachine) }) { s, z in NSPoint(x: s.minX + left + 372 + gap + 212 + gap, y: s.maxY - 20 - z.height) }
+        add("weather", "Weather", LiveWeather(w: weather, sky: sky)) { s, z in NSPoint(x: s.maxX - 48 - z.width, y: s.maxY - 20 - z.height) }
+        add("vending", "Apps & Folders", Live(sky: sky) { [unowned self] in VendingSign(m: $0, cans: stock.cans, tap: showMachine) }) { s, z in NSPoint(x: s.minX + left + 372 + gap + 212 + gap, y: s.maxY - 20 - z.height) }
         struct LiveTimetable: View { @ObservedObject var t: Tram; let sky: Sky; var body: some View { Live(sky: sky, every: 10) { Timetable(m: $0, place: t.place, alarm: t.alarm, dial: t.dial, call: t.call, turn: t.turn, toggle: t.toggle, dismiss: t.dismiss) } } }
-        let table = add("timetable", LiveTimetable(t: tram, sky: sky)) { s, z in NSPoint(x: s.minX + left + 372 + gap + 212 + gap, y: s.maxY - 20 - 74 - gap - z.height) }
-        let sign = add("playing", LivePlaying(p: music, sky: sky), hidden: true) { s, z in NSPoint(x: s.maxX - 48 - z.width, y: s.maxY - 20 - 90 - gap - z.height) }
-        music.changed = { [unowned self] in if music.app.isEmpty { sign.orderOut(nil) } else { sign.orderFront(nil) } }
+        let table = add("timetable", "Tram Alarm", LiveTimetable(t: tram, sky: sky)) { s, z in NSPoint(x: s.minX + left + 372 + gap + 212 + gap, y: s.maxY - 20 - 74 - gap - z.height) }
+        let sign = add("playing", "Now Playing", LivePlaying(p: music, sky: sky)) { s, z in NSPoint(x: s.maxX - 48 - z.width, y: s.maxY - 20 - 90 - gap - z.height) }
+        music.changed = { [unowned self] in refresh() }
         NotificationCenter.default.addObserver(forName: NSWindow.didChangeOcclusionStateNotification, object: sign, queue: .main) { [unowned self] _ in music.visible = sign.occlusionState.contains(.visible) }
-        weather.start(); music.start()
+        refresh(); weather.start(); music.start()
 
+        wallpaper.rightClick = { [unowned self] in menu() }
         hotspot("Apps", NSRect(x: 1240, y: 505, width: 110, height: 298)) { [unowned self] in showMachine() }
         hotspot("Trash", NSRect(x: 1122, y: 720, width: 110, height: 140)) { NSWorkspace.shared.open(FileManager.default.homeDirectoryForCurrentUser.appending(path: ".Trash")) }
         let stop = hotspot("Let it go", NSRect(x: 157, y: 415, width: 480, height: 330), hidden: true) { [unowned self] in tram.dismiss() }
