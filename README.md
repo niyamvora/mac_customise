@@ -1,26 +1,52 @@
 # mac_customise
 
-Themes for a Mac and an Android phone. One folder per theme.
+Themes for a Mac. One line puts a theme on, one line takes it off again.
 
-## Kamakura
+## Put a theme on your Mac
 
-A quiet level crossing by the sea, a green tram and a barber's shop, painted for four times of day.
+Open Terminal, paste this and press Return:
+
+    git clone https://github.com/niyamvora/mac_customise.git ~/mac_customise; ~/mac_customise/install kamkhoi
+
+Write `kamakura` instead of `kamkhoi` for the other theme. To switch later, run `~/mac_customise/install kamakura`: the old theme goes off by itself.
+
+It asks for everything at the start and then runs on its own. Kamkhoi took 12 seconds on an M5 Pro, Kamakura about a minute.
+
+- **Your Mac password**, for the icons of apps from the App Store and from installers. Nothing shows while you type it. Control-C skips it, and those apps stay as they are.
+- **Permission to change apps.** If macOS hasn't allowed Terminal to do that yet, the right settings page opens and the text tells you what to switch on.
+
+To take everything off again:
+
+    ~/mac_customise/install off
+
+| Theme | What you get | Needs |
+|---|---|---|
+| **Kamkhoi** | A malamute at home and in town: four paintings that change at 6:00, 11:00, 17:15 and 21:00, a pup in every folder, ears and paws on every app | macOS 14 or newer (only tried on macOS 26) |
+| **Kamakura** | A level crossing by the sea: a wallpaper that follows the clock, desktop widgets, a tram that rolls in as an alarm, a vending machine that opens apps and folders, folder and app icons, VS Code and Terminal colours | macOS 26 and an Apple chip |
+
+Good to know:
+
+- This repo is private, so the first line only works on a Mac that is signed in to a GitHub account with access to it.
+- On a new Mac, macOS first offers to install its command line tools. Accept, wait until they are there, and paste the line again.
+- macOS only changes the wallpaper of the desktop in front. If you use several, go to each one and run `~/mac_customise/themes/kamkhoi/macbook/theme on wallpaper`.
+- When an app updates, it may get its old icon back. Run the install line again.
+- Icons you chose yourself stay as they are. Apple's own apps, such as Safari, can't be changed. Folders inside other folders stay plain, apart from the ones listed in `shared/folders.txt`.
+- VS Code keeps Kamakura's colours when you switch to Kamkhoi, which has none of its own. `install off` takes them away too.
+
+## What is where
 
 | Folder | What is in it |
 |---|---|
-| [`themes/kamakura/macbook`](themes/kamakura/macbook/README.md) | Wallpaper that follows the clock, desktop widgets, a tram that rolls in as an alarm, a vending machine that opens apps and folders, folder and app icons, VS Code and Terminal colours |
-| `themes/kamakura/pic` | The paintings, the two tram clips, and the prompt they were made with |
+| `install` | Puts a theme on or takes it off |
+| `shared` | What all themes use: the lists of apps and folders, the symbols, the drawing and wallpaper programs, and `check.zsh`, which tries every install step in a pretend home |
+| `themes/kamkhoi` | Paintings, icon design, and 50 finished app icons in `icons/mac` |
+| [`themes/kamakura/macbook`](themes/kamakura/macbook/README.md) | How to use and change Kamakura on the Mac |
 | `themes/kamakura/android` | One app with the icon pack and four widgets: station clock, battery tram, calendar, weather |
-| `themes/kamakura/icons` | What both share: the drawing code, the glyphs, and the finished icons (50 for the Mac, 293 for Android) |
+| `themes/kamakura/icons`, `themes/kamakura/pic` | Its finished icons (50 for the Mac, 293 for Android), paintings and tram clips |
 
-### Mac
+To make a new theme, follow the [playbook](PLAYBOOK.md).
 
-    themes/kamakura/macbook/theme build
-    themes/kamakura/macbook/theme on
-
-`theme off` puts everything back. Needs macOS 26 on an Apple chip, and Xcode's command line tools. `folders.txt` lists one Mac's own folders, so edit it first.
-
-### Android
+## Kamakura on Android
 
 Install [`kamakura-icons.apk`](themes/kamakura/android/kamakura-icons.apk), open Kamakura Icons and tap a widget to add it. On a Samsung phone, apply the icons in Theme Park (part of Good Lock). Other launchers that take icon packs find it in their own settings.
 
@@ -28,13 +54,13 @@ To add an app, add a row to `icons/android.txt` and run `android/build.sh instal
 
 The weather widget sends open-meteo.com a position rounded to about 11 km, and only after you allow it.
 
-### Before making this public
+## Before making this public
 
-- `macbook/folders.txt` and `icons/android.txt` list personal folders and installed apps.
+- `shared/folders.txt`, `shared/apps.txt` and `themes/kamakura/icons/android.txt` list personal folders and installed apps. Taking them out isn't enough, because older versions stay in the git history: start a new repo instead.
 - About 16 Mac app icons use Apple's SF Symbols, which may not be used in app icons.
 - App logos belong to their owners.
 
-Licences for the glyphs and the font are in `icons/licenses`: Simple Icons (CC0), Phosphor (MIT), M PLUS Rounded 1c (OFL).
+Licences for the symbols and the font are in `shared/licenses`: Simple Icons (CC0), Phosphor (MIT), M PLUS Rounded 1c (OFL).
 
 ## The tram alarm (Mac)
 

@@ -1,11 +1,11 @@
 # Tanaka: a Mac theme built from the level-crossing paintings
 
-    ~/Code/miniapp/mac/mac_customise/themes/kamakura/macbook/theme on        everything on
-    ~/Code/miniapp/mac/mac_customise/themes/kamakura/macbook/theme off       everything back to how it was
+    ~/Code/miniapp/mac/mac_customise/install kamakura                        everything on
+    ~/Code/miniapp/mac/mac_customise/install off                             everything back to how it was
     ~/Code/miniapp/mac/mac_customise/themes/kamakura/macbook/theme build     redraw after changing anything below
 
-Add one part to switch only that: `wallpaper`, `folders`, `widgets`, `apps`, `desktop`, `code`, `terminal`.
-App Store, Microsoft and Google apps need `sudo` in front of `theme on apps` (and `theme off apps`).
+To switch only one part, use `theme on` or `theme off` with its name: `wallpaper`, `folders`, `widgets`, `apps`, `desktop`, `code`, `terminal`.
+It asks for your password when it changes app icons, because App Store, Microsoft and Google apps need it.
 
 **Vending machine:** click the "Apps & folders" sign, or the machine in the painting. Esc or a click anywhere else closes it.
 **Bare wallpaper:** click to push the windows aside, click again to bring them back.
@@ -20,16 +20,17 @@ App Store, Microsoft and Google apps need `sudo` in front of `theme on apps` (an
 
 | To change | Edit |
 |---|---|
-| Cans in the machine, app icon colour or glyph | `../icons/mac.txt` |
-| Lockers, groups, folder colour or emblem | `folders.txt` (it only points at folders; update a path here if you move one) |
-| The paintings | `../pic/` (keep the file names). To have the tram in the everyday evening again, see `files` in `src/wallpaper.swift` |
+| Cans in the machine, app icon colour or glyph | `../../../shared/apps.txt` (for all themes) |
+| Lockers, groups, folder colour or emblem | `../../../shared/folders.txt` (for all themes; it only points at folders, so update a path here if you move one) |
+| What the icons look like | `../icons/look.swift` |
+| The paintings | `../pic/` (keep the file names). To have the tram in the everyday evening again, see the top of `theme` |
 | The tram clips | `../pic/train_coming.mp4` and `train_leaving.mp4`. For new clips, also set where the tram stops and starts at the top of `src/clips.swift`, and which part of the sound plays in `play()` in `src/widgets.swift` |
-| Times of day | `stops` in `src/wallpaper.swift` and `phases` in `src/widgets.swift` |
+| Times of day | `paintings` at the top of `theme`, and `phases` in `src/widgets.swift` |
 | VS Code and Terminal colours | `vscode/themes/` |
 | VS Code file icons | `src/fileicons.py`, then `python3 src/fileicons.py` before `build` |
 
 After `build`, run `theme on` with your desktop in front: macOS only changes the wallpaper of the screen you are on. App updates bring the original icon back; run `theme on apps` again.
-Drag widgets anywhere. Right-click one to reset positions or quit. They live on your first desktop only: on every screen, they would jump each time you come back from a full-screen app.
+Drag widgets anywhere. Right-click one to hide it, to bring hidden ones back, or to reset their positions. They live on your first desktop only: on every screen, they would jump each time you come back from a full-screen app.
 
 Weather comes from open-meteo.com, which is sent a position rounded to about 11 km and nothing else about you.
 

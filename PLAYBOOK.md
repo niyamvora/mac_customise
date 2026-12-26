@@ -1,6 +1,11 @@
 # Playbook: one theme on Mac, Android and iPhone
 
-How we made Kamakura, written down so the next theme goes faster. `themes/kamakura` is the working example, and every new theme starts as a copy of it.
+How we made Kamakura and Kamkhoi, written down so the next theme goes faster. There are two kinds:
+
+- **Simple, like Kamkhoi:** four paintings that change with the time of day, and icons for apps and folders. Mac only. Follow "The short way" below.
+- **Full, like Kamakura:** also widgets, an app launcher, VS Code and Terminal colours, and the phones. Follow stages 1 to 3.
+
+Both start as a copy. What all themes use is in `shared/` and isn't copied: the lists of apps and folders, the symbols, the drawing and wallpaper programs, and the installer.
 
 Checked on 26 December 2026 with macOS 26.6, a Galaxy S25 Ultra on One UI 9, and an iPhone simulator on iOS 26.5.
 
@@ -19,18 +24,41 @@ Paste this into a new Claude chat in this folder:
 
 ```text
 Read PLAYBOOK.md and make a new theme called [name].
+Kind: [simple like Kamkhoi, or full like Kamakura].
 Scene: [one or two sentences].
 Pictures so far: [folder, or none yet].
-Objects: clock = […], battery = […], calendar = […], app launcher = […], bin = […].
-Devices: Mac, Samsung, iPhone.
-Do stage 1 first, and show me the colours and icons before you touch any device.
+Icons: [what the app and folder icons should look like].
+Only for a full theme: clock = […], battery = […], calendar = […], app launcher = […], bin = […]. Devices: Mac, Samsung, iPhone.
+Draw first, and show me the colours and icons before you touch any device.
 ```
 
-1. **Stage 1, shared:** paintings, colours, icons. This has to be finished first.
-2. **Stage 2, all three devices at once:** open one chat per device and tell it "Read PLAYBOOK.md, theme [name], do only the Mac part" (or Android, or iPhone). They don't get in each other's way because each one only changes its own folder: `macbook/`, `android/` or `ios/`. Nobody changes `icons/` or the colours during this stage.
+For a full theme:
+
+1. **Stage 1, for every device:** paintings, colours, icons. This has to be finished first.
+2. **Stage 2, all three devices at once:** open one chat per device and tell it "Read PLAYBOOK.md, theme [name], do only the Mac part" (or Android, or iPhone). They don't get in each other's way because each one only changes its own folder: `macbook/`, `android/` or `ios/`. Nobody changes `shared/`, `icons/` or the colours during this stage.
 3. **Stage 3:** check everything, then save it to GitHub.
 
-## Stage 1: the shared part
+## The short way: a simple theme
+
+Change `harbor` to your theme's name, one lowercase word.
+
+1. Copy Kamkhoi's two files:
+
+   ```zsh
+   cd ~/Code/miniapp/mac/mac_customise/themes
+   mkdir -p harbor/pics harbor/icons harbor/macbook
+   cp kamkhoi/icons/look.swift harbor/icons/
+   sed 's/Kamkhoi/Harbor/g' kamkhoi/macbook/theme > harbor/macbook/theme
+   chmod +x harbor/macbook/theme
+   ```
+
+2. Put four wide pictures (16:9, 2688 × 1512) in `harbor/pics/`. Four different scenes are fine.
+3. At the top of `harbor/macbook/theme`, give each picture its time and the part of it that shows: left edge, top edge, width. Leave Gemini's sparkle in the bottom right corner out.
+4. Redraw `harbor/icons/look.swift`: `palette` has the colours, `appIcon` draws an app, `folderIcon` and `pattern` draw the folders. Take the colours from the pictures.
+5. Run `harbor/macbook/theme build` and look at the icons in `harbor/macbook/build/icons`. Look at them small too, about 60 pixels, as they are in the Dock.
+6. Put it on with `../install harbor`. It takes over from the theme that is on.
+
+## Stage 1: paintings, colours, icons
 
 ### 1. Pick the scene and its objects
 
@@ -53,7 +81,7 @@ You need eight: four times of day, each one wide for the Mac and tall for the ph
 
 | Files | Size | Folder |
 |---|---|---|
-| `morning.png`, `general.png` (afternoon), `evening.png`, `night.png` | 2688 × 1512 | `macbook/pic/` |
+| `morning.png`, `general.png` (afternoon), `evening.png`, `night.png` | 2688 × 1512 | `pic/` |
 | The same four names | At least 1440 × 3120 after cropping | `phone/` |
 
 **One place in four lights,** like Kamakura:
@@ -64,7 +92,7 @@ You need eight: four times of day, each one wide for the Mac and tall for the ph
 
 **Four different scenes,** such as one dog in four places, work too. Paint each one separately, keep the style the same, and make the extra changes in step 5.
 
-These prompts are new and not tried yet. The full style description is in [`prompt.txt`](themes/kamakura/macbook/pic/prompt.txt).
+These prompts are new and not tried yet. The full style description is in [`prompt.txt`](themes/kamakura/pic/prompt.txt).
 
 **Afternoon**
 
@@ -97,7 +125,7 @@ grep -rIlE 'Tanaka|tanaka|TANAKA|Kamakura|kamakura' . | tr '\n' '\0' | xargs -0 
 mv macbook/vscode/icons/tanaka-icons.json macbook/vscode/icons/$name-icons.json
 ```
 
-The new theme now has its own Mac app, Android app and settings folder, so it can't overwrite Kamakura. Put the new paintings in `macbook/pic/`.
+The new theme now has its own Mac app, Android app and settings folder, so it can't overwrite Kamakura. Put the new paintings in `pic/`.
 
 ### 4. Change the colours
 
@@ -116,7 +144,7 @@ CF4A3C B8324A
 28375C 1B2B4B
 E
 while read -r from to; do
-  grep -rIli $from icons/draw.swift macbook/src macbook/vscode/themes android/src | tr '\n' '\0' | xargs -0 perl -pi -e "s/$from/$to/gi"
+  grep -rIli $from icons/look.swift macbook/src macbook/vscode/themes android/src | tr '\n' '\0' | xargs -0 perl -pi -e "s/$from/$to/gi"
 done < colours.txt
 (cd macbook && python3 src/fileicons.py)
 ```
@@ -127,33 +155,33 @@ VS Code's dark backgrounds are separate shades. Adjust them by eye in `macbook/v
 
 | What | Where |
 |---|---|
-| Times of day (6:00, 11:00, 17:15, 19:30) | `stops` in `macbook/src/wallpaper.swift`, `phases` and the checks at the end of `macbook/src/widgets.swift`, `STARTS` in `android/src/Widget.java`, and the iPhone shortcuts |
-| Part of the painting the Mac shows | `crop` in `macbook/src/wallpaper.swift` |
+| Times of day (6:00, 11:00, 17:15, 19:30) | `paintings` at the top of `macbook/theme`, `phases` and the checks at the end of `macbook/src/widgets.swift`, `STARTS` in `android/src/Widget.java`, and the iPhone shortcuts |
+| Part of the painting the Mac shows | `part` at the top of `macbook/theme` |
 | Clickable objects in the painting | The two `hotspot(…)` lines in `macbook/src/widgets.swift`. Across: (painting pixel − 150) × 0.65. Down: painting pixel × 0.65 |
 | Widget drawings | `StationSign`, `BatteryTram`, `MonthCard`, `WeatherSign`, `BarberPole`, `Machine` in `macbook/src/widgets.swift`; `Clock`, `Tram`, `Month`, `Weather` in `android/src/Widget.java` |
 | Where widgets sit on the Mac | `applicationDidFinishLaunching` in `macbook/src/widgets.swift` |
-| Folder designs | `folderIcon` in `icons/draw.swift`; `macbook/folders.txt` picks one per folder |
+| What icons look like | `appIcon`, `folderIcon` and `canIcon` in `icons/look.swift`; `shared/folders.txt` picks a design for each folder |
 | Japanese words on the signs | `phases` and 自動販売機 in `widgets.swift`, `KANJI` in `Widget.java` |
 
 **Only for four different scenes:**
 
-1. In `macbook/src/wallpaper.swift`, change `for step in 1...4` to `for step in 4...4`, and `times.count == 17` to `times.count == 5`. Otherwise the old and the new scene lie on top of each other for 45 minutes before every change.
+1. At the top of `macbook/theme`, set `blend=0`. Otherwise the old and the new scene lie on top of each other for 45 minutes before every change.
 2. In `macbook/src/widgets.swift`, delete the lines that start with `hotspot("Apps"` and `hotspot("Trash"`, because those objects are no longer in one fixed place. The launcher still opens from its sign.
 3. Check that no sign covers a face in any of the four.
 
 ### 6. Icons
 
-One drawing program, `icons/draw.swift`, makes the icons for every device. Each app is one row with its name, a colour and a symbol, in `icons/mac.txt`, `icons/android.txt` and, for the iPhone, `icons/ios.txt`.
+One drawing program, `shared/icons.swift`, makes the icons for every device, and each theme's `icons/look.swift` says what they look like. Each app is one row with its name, a colour and a symbol: in `shared/apps.txt` for the Mac (all themes use this list), in `icons/android.txt`, and in `icons/ios.txt` for the iPhone. A Mac app that isn't in the list keeps its own picture, placed on one of the theme's signs.
 
 These commands list apps that have no icon yet. Run them in the theme's folder; the second one needs the phone connected.
 
 ```zsh
-comm -23 <(ls /Applications | sed -n 's/\.app$//p' | sort) <(cut -d'|' -f1 icons/mac.txt | sed 's/ *$//' | sort)
+comm -23 <(ls /Applications | sed -n 's/\.app$//p' | sort) <(cut -d'|' -f1 ../../shared/apps.txt | sed 's/ *$//' | sort)
 
 comm -23 <(~/Library/Android/sdk/platform-tools/adb shell cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER | tr -d ' \r' | awk -F/ 'NF==2{if($2~/^\./)$2=$1 $2;print $1"/"$2}' | sort -u) <(cut -d'|' -f1 icons/android.txt | tr -d ' ' | sort -u)
 ```
 
-Look for a symbol in this order, and save new ones in `icons/glyphs/`:
+Look for a symbol in this order, and save new ones in `shared/glyphs/`:
 
 1. Brand logo from [Simple Icons](https://simpleicons.org). OpenAI, Microsoft and VS Code are only in the older version 11.
 2. General symbol from [Phosphor](https://phosphoricons.com), filled style, saved as `ph-….svg`.
@@ -165,18 +193,12 @@ Apple's own symbols (SF Symbols) are for your Mac only. Never put them in a pack
 
 ## Stage 2: Mac
 
-Turn the old theme off first, every time. Each theme remembers what was there before it, so a theme switched on over another one would "restore" the wrong thing.
-
 ```zsh
-cd ~/Code/miniapp/mac/mac_customise/themes
-kamakura/macbook/theme off
-sudo kamakura/macbook/theme off apps
-harbor/macbook/theme build
-harbor/macbook/theme on
-sudo harbor/macbook/theme on apps
+cd ~/Code/miniapp/mac/mac_customise
+./install harbor
 ```
 
-The `sudo` lines are for the 18 apps that need your password, such as WhatsApp and Word. To change one part only, add its name: `wallpaper`, `folders`, `widgets`, `apps`, `desktop`, `code` or `terminal`.
+It asks for your password first, because 18 apps such as WhatsApp and Word need it. Then it builds everything and takes over from the theme that is on. To change one part only, run `themes/harbor/macbook/theme on` with its name: `wallpaper`, `folders`, `widgets`, `apps`, `desktop`, `code` or `terminal`.
 
 Then:
 
@@ -217,7 +239,7 @@ iOS can't re-skin an app. We add our own icon that opens the app, and hide the o
    maps:// | Maps | sage | ph-map-pin
    ```
 
-2. Run `cd ios && swiftc -O ../icons/draw.swift -o /tmp/draw && /tmp/draw ios && python3 profile.py`.
+2. Run `cd ios && swiftc -O ../../../shared/icons.swift ../icons/look.swift -o /tmp/draw && /tmp/draw ios && python3 profile.py`.
 3. Send the `.mobileconfig` file to the iPhone and allow the download.
 4. Open Settings > General > VPN & Device Management, tap the profile and press Install until it says "Profile Installed". It shows "Not Signed" in red, which is expected.
 5. Move the original apps off the Home Screen. They stay in the App Library.
@@ -256,21 +278,23 @@ Hold the Lock Screen > Customize, and pick a clock font and colour by hand. Its 
 
 - [ ] On the Mac, click the sun switch through all four paintings: slow fade, no jump, signs readable on each.
 - [ ] The launcher opens from its sign and from the painting, and closes on a click anywhere.
-- [ ] `theme off` puts everything back, and `theme on` brings it all on again.
+- [ ] `./install off` puts everything back, and `./install harbor` brings it all on again.
+- [ ] After a change in `shared/`: `shared/check.zsh` says "all ok". It installs, switches and removes themes in a pretend home, in about half a minute.
 - [ ] Lock each phone and look at the real lock screen, not only the editor.
 - [ ] No old icons are left on the first home screen page, in the folders or in the Dock.
 - [ ] Commit and push to the private repo. The Android app file changes on every build, so skip it if nothing else changed.
 
-**Before making anything public:** take out `folders.txt`, `android.txt` and `ios.txt` (your folders and installed apps), replace the 16 Apple symbols in `mac.txt`, and remember that app logos belong to their owners.
+**Before making anything public:** start a new repo, because the old versions stay in this one's history. Leave out `shared/folders.txt`, `android.txt` and `ios.txt` (your folders and installed apps), replace the 16 Apple symbols in `shared/apps.txt`, and remember that app logos belong to their owners.
 
 ## Your rules
 
-These come from Kamakura. Follow them for every theme unless you say otherwise.
+Follow them for every theme unless you say otherwise.
 
 - Never move Desktop folders. The launcher only points at them.
-- Never change VS Code fonts or sizes. Its background stays very dark.
+- Never change VS Code fonts or sizes. Its background stays very dark. It keeps its colours when you switch to a theme without its own.
+- Icons go on the main folders and on the folders on your Desktop. Folders inside them stay plain for now, unless `shared/folders.txt` lists them.
 - The Dock stays visible. The launcher opens from a sign on the desktop, not a keyboard shortcut.
-- Wallpapers change with a slow fade: no ring, no slide.
+- One place in four lights changes with a slow fade: no ring, no slide. Four different scenes change at once.
 - You change the phone wallpapers yourself.
 - No battery on the lock screen, and no Google search bar on the home screen.
 - The repo stays private.
@@ -282,8 +306,9 @@ These come from Kamakura. Follow them for every theme unless you say otherwise.
 | **Mac:** an app has its old icon again | The app updated. Run `theme on apps` again |
 | **Mac:** the Dock shows old icons | It keeps its own copies. `theme on apps` clears them |
 | **Mac:** the Dock covers a full-screen window | It was restarted. Switch to another Space and back |
-| **Mac:** `sudo: ./theme: command not found` | You're in another folder. Use the full path |
-| **Mac:** a locker won't open | The folder was moved. Update its path in `folders.txt`, then `theme build` and `theme on widgets` |
+| **Mac:** the wallpaper didn't change | macOS only changes the desktop in front. Go there and run `theme on wallpaper` |
+| **Mac:** "Run this without sudo" | Leave `sudo` out. It asks for your password by itself |
+| **Mac:** a locker won't open | The folder was moved. Update its path in `shared/folders.txt`, then `theme build` and `theme on widgets` |
 | **Mac:** 1Password stops talking to the browser | The new app icons may be the cause (not tested). Run `theme off apps` |
 | **Android:** the app won't install over the old one | It was signed on another computer. Uninstall the old one first, and keep a copy of `~/.android/debug.keystore` |
 | **Android:** the lock screen clock stretches tall | Font 1 does that when there are no notifications. Use font 11 |
@@ -294,7 +319,7 @@ These come from Kamakura. Follow them for every theme unless you say otherwise.
 
 ## Still open
 
-- **Tram alarm (Mac):** waiting for your pictures and clips. The steps are in the [README](README.md), under "Next: the tram alarm".
+- **Mac:** icons for every folder at every level. Put off, because the roughly 11,000 folders here would take over 1 GB the simple way.
 - **Phone:** allow location for the weather widget, look at the real lock screen once, and add the Kamakura painting when you want it.
 - **iPhone:** make the icons and widgets for a real theme and a real phone.
 - **Android:** wallpaper that follows the day, if you want it.
@@ -303,7 +328,7 @@ These come from Kamakura. Follow them for every theme unless you say otherwise.
 
 Tested on 26 December 2026 in the iPhone 17 Pro simulator. Everything runs from the theme's `ios/` folder. Change `harbor` and `Harbor` to your theme's name.
 
-**1. In `icons/draw.swift`, just above `case "build":`**
+**1. In `shared/icons.swift`, just above `case "build":`**
 
 ```swift
 case "ios":   // square and opaque: iOS rounds the corners itself, so they are filled with ink. Apple's limit is 400 px
