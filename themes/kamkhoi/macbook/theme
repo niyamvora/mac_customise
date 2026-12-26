@@ -1,0 +1,19 @@
+#!/bin/zsh
+# theme build | on [part] | off [part]          the shared part is in ../../../shared/theme.zsh
+cd "${0:A:h}"
+title=Kamkhoi needs=14
+parts=(wallpaper folders apps)
+data=~/Library/"Application Support"/Kamkhoi
+
+# When each painting comes on, and the part of it that shows: left edge, top edge, width. macOS changes them by itself.
+# They are four different scenes, so one replaces the other at once (blend=0). The parts leave out the sparkle in the bottom right corner.
+blend=0
+paintings=(6:00=../pics/morning.png@60,0,2328 11:00=../pics/general.png@180,0,2328 17:15=../pics/evening.png@190,0,2328 21:00=../pics/night.png@0,110,2128)
+
+build() {
+  mkdir -p build
+  local pids=() p; pictures
+  for p in $pids; do wait $p; done   # any failure stops the build
+}
+
+source ../../../shared/theme.zsh
