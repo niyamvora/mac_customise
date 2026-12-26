@@ -21,6 +21,7 @@ for r in rows:   # a bad row would only show up as a missing icon on the phone, 
 assert len({name(r) for r in rows}) == len(rows), "two rows for one app"
 for f in (res / "drawable-nodpi").glob("*.png"): f.unlink()
 for n in [name(r) for r in rows] + ["pack_icon", "pack_blank"]: shutil.copy(src / f"{n}.png", res / "drawable-nodpi")
+(res / "drawable-night-nodpi").mkdir(exist_ok=True); shutil.copy(src / "pack_blank_night.png", res / "drawable-night-nodpi/pack_blank.png")   # what a phone in dark mode takes instead
 head = '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n'
 files = {"appfilter.xml": head + '<iconback img1="pack_blank"/>\n<scale factor="0.6"/>\n' + "".join(f'<!-- {escape(r[1]).replace("--", "-")} -->\n<item component={quoteattr("ComponentInfo{" + r[0] + "}")} drawable="{name(r)}"/>\n' for r in rows) + "</resources>\n",
          "drawable.xml": head + '<version>1</version>\n<category title="Kamakura"/>\n' + "".join(f'<item drawable="{name(r)}"/>\n' for r in rows) + "</resources>\n"}

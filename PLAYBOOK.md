@@ -15,7 +15,7 @@ Checked on 26 December 2026 with macOS 26.6, a Galaxy S25 Ultra on One UI 9, and
 | Widgets | Done | Clock, battery, calendar, weather | Clock and battery, tested in the simulator only |
 | Wallpaper follows the time of day | Done | Not built, set by hand | By hand, with Shortcuts |
 | Lock screen | No change | Clock restyled with LockStar | By hand |
-| Folder icons | Done | Cream frame from the icon pack | Not possible |
+| Folder icons | Done | Frame from the icon pack: cream, or night blue in dark mode | Not possible |
 | App launcher, VS Code, Terminal | Done | – | – |
 
 ## Start here
@@ -211,7 +211,7 @@ Then:
 Turn on USB debugging, connect the phone and keep it unlocked.
 
 1. **Install:** run `android/build.sh install`.
-2. **Icons:** open Theme Park (part of Good Lock) > Icon > create new > Iconpack > your theme, and apply. Menu names can differ a little.
+2. **Icons:** open Theme Park (part of Good Lock) > Icon > create new > Iconpack > your theme, and apply. It draws the folder tiles at that moment, for the light or dark mode the phone is in, so make a new set after changing the mode. Menu names can differ a little.
 3. **Widgets:** remove the old clock and weather, open the theme's app and tap a widget to add it. It lands on a later page, so drag it to page 1. Kamakura has the clock at the top of page 1, with the weather and battery below it.
 4. **Weather:** tap the widget and allow approximate location. Only you can do this.
 5. **Search bar:** Home screen settings > Show search on Home screen, and turn Search off.

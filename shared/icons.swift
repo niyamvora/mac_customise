@@ -133,15 +133,15 @@ func short(_ paths: [String]) -> String { paths.map { (($0 as NSString).lastPath
             try save("apps", apps.map { r in (r[0], { appIcon(r[1], r[2]) }) })
             if let canIcon { try save("cans", apps.filter { $0.count > 3 && !$0[3].isEmpty }.map { r in (r[0], { canIcon(r[1], r[2]) }) }) }
         case "android":   // the same signs without the Mac's margin; drawable names come from the package
-            // plus two of its own: the pack's icon, and the blank sign that apps missing from the list are placed on
-            let list = rows("../icons/android.txt") + [["pack_icon", ""] + packIcon, ["pack_blank", "", "paper", "text: "]]
+            // plus three of its own: the pack's icon, and the blank sign, light and dark, for folders and for apps missing from the list
+            let list = rows("../icons/android.txt") + [["pack_icon", ""] + packIcon, ["pack_blank", "", "paper", "text: "], ["pack_blank_night", "", "night", "text: "]]
             try fm.createDirectory(atPath: "../icons/android", withIntermediateDirectories: true)
             DispatchQueue.concurrentPerform(iterations: list.count) { n in
                 let r = list[n], small = CGContext(data: nil, width: 288, height: 288, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
                 small.interpolationQuality = .high; small.draw(appIcon(r[2], r[3]).cropping(to: CGRect(x: 96, y: 96, width: 832, height: 832))!, in: CGRect(x: 0, y: 0, width: 288, height: 288))
                 try! png(small.makeImage()!).write(to: URL(fileURLWithPath: "../icons/android/\(r[0].split(separator: "/")[0].lowercased().replacingOccurrences(of: ".", with: "_")).png"))
             }
-            print("android: \(list.count - 2) icons")
+            print("android: \(list.count - 3) icons")
         case "apply" where a.count == 3:   // the record lists what carries one of our icons, a path on each line
             var ours = record(a[2]), kept: [String] = [], refused: [String] = [], done = 0
             for j in jobs(a[1]) where mine(j.target) {

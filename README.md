@@ -53,6 +53,8 @@ To make a new theme, follow the [playbook](PLAYBOOK.md).
 
 Install [`kamakura-icons.apk`](themes/kamakura/android/kamakura-icons.apk), open Kamakura Icons and tap a widget to add it. On a Samsung phone, apply the icons in Theme Park (part of Good Lock). Other launchers that take icon packs find it in their own settings.
 
+When the phone is in dark mode, the widgets turn night blue by themselves. The folder tiles do too, but Theme Park draws them at the moment you make the icon set. After switching between light and dark mode, make a new set there and apply it.
+
 To add an app, add a row to `icons/android.txt` and run `android/build.sh install` with the phone connected. Needs the Android SDK and Android Studio's Java. The app is signed with the local debug key, so a copy built on another computer will not install over this one; uninstall the old one first.
 
 The weather widget sends open-meteo.com a position rounded to about 11 km, and only after you allow it.
