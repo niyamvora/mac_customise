@@ -36,7 +36,7 @@ enum Part: String, CaseIterable, Identifiable, Codable {
         ["Paintings that change with the time of day, pictures you add, or the wallpaper you had before.",
          "An icon for every app, in the colours of the theme.",
          "For the folders in your home and on your desktop. Nothing is moved or renamed.",
-         "They sit on the desktop, behind your windows. Drag them where you want them.",
+         "They sit on the desktop, behind your windows. Drag them where you want them, and pull a side or a corner to change their size.",
          "Colours and file icons. Your fonts and sizes stay as they are.",
          "Colours for new Terminal windows.",
          "Hides the files on your desktop. They are still in the Desktop folder.",
