@@ -220,6 +220,7 @@ final class Widget {
         guard let store else { return }
         panel.setFrame(fit((store.dictionary(forKey: "sizes")?[name] as? Double).map { min(max($0, Widget.least), Widget.most) } ?? 1, panel.frame, 1, -1), display: false)
         settle(panel, name, home: self.home())
+        panel.setFrame(fit(k, panel.frame, 1, -1), display: false)   // the place that macOS remembers comes with the size it had then, and an update can have drawn the widget taller since
     }
     static let least = 0.6, most = 3.0
     /// How big it gets when a side or a corner is pulled by `d`. A side follows the pointer, a corner the way that was pulled further. It keeps its shape, stays on a screen with that much room, and stops for a moment at the size it was drawn for.
