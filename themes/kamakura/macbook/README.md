@@ -34,5 +34,6 @@ After `build`, run `theme on` with your desktop in front: macOS only changes the
 Drag widgets anywhere, and pull one by a side or a corner to make it bigger or smaller. Right-click one to hide it, to bring hidden ones back, or to reset their places and sizes. The Themes app can hide them too. They live on your first desktop only: on every screen, they would jump each time you come back from a full-screen app.
 
 Weather comes from open-meteo.com, which is sent a position rounded to about 11 km and nothing else about you.
+Practice talks to mcp.datahashira.com, and only after you sign in: it gets your decks and sends the games you finish. Your sign-in stays in `~/Library/Application Support/mac_customise/practice.json`, which only you can read. "Uninstall all" removes it.
 
 Brand glyphs: [Simple Icons](https://simpleicons.org) (CC0); trademarks belong to their owners. Personal use only.

@@ -84,7 +84,10 @@ struct Desk: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
             Walls(setup: setup, hour: hour).frame(width: 1512, height: 982).clipped()
-            if setup.on[.desktop] == nil, !plain { LooseFiles(theme: model.theme(setup.on[.folders])) }
+            if setup.on[.desktop] == nil, !plain {
+                let on = setup.on[.widgets], corner = model.theme(on)?.widgets.filter { !setup.hidden[on!, default: []].contains($0.id) && $0.frame.maxX > 1362 }.map(\.frame.maxY).max() ?? 0
+                LooseFiles(theme: model.theme(setup.on[.folders]), top: max(262, corner + 17))
+            }
             Widgets(theme: model.theme(setup.on[.widgets]), hidden: setup.hidden[setup.on[.widgets] ?? "", default: []], hour: hour, yours: setup.on[.wallpaper] == "yours")
             if !plain {
                 ZStack { window }.frame(width: 1512, height: 860).offset(y: 40)
@@ -177,14 +180,14 @@ struct FolderIcon: View {
 }
 /// Files and folders that lie on the desktop, until a theme clears it. They start below the widgets in the corner.
 struct LooseFiles: View {
-    let theme: Theme?
+    let theme: Theme?, top: Double
     var body: some View {
         VStack(spacing: 18) {
             let there = FolderIcon.all.filter { $0.hasPrefix("~/Desktop/") }
-            ForEach((there.isEmpty ? FolderIcon.all : there).prefix(5), id: \.self) { f in   // the list of a download has none on the desktop
+            ForEach((there.isEmpty ? FolderIcon.all : there).prefix(Int((878 - top) / 116)), id: \.self) { f in   // as many as fit above the Dock. The list of a download has none on the desktop
                 VStack(spacing: 4) { FolderIcon(theme: theme, path: f).frame(width: 76, height: 76); Text((f as NSString).lastPathComponent).font(.system(size: 15, weight: .semibold)).foregroundStyle(.white).shadow(color: .black, radius: 2).lineLimit(1) }.frame(width: 130)
             }
-        }.offset(x: 1512 - 150, y: 262)
+        }.offset(x: 1512 - 150, y: top)
     }
 }
 

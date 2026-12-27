@@ -652,7 +652,9 @@ let homes: Desk.Homes = [
     ("weather", "Weather", { s, z in NSPoint(x: s.maxX - 48 - z.width, y: s.maxY - 20 - z.height) }),
     ("vending", "Apps & Folders", { s, z in NSPoint(x: s.minX + left + 372 + gap + 212 + gap, y: s.maxY - 20 - z.height) }),
     ("timetable", "Tram Alarm", { s, z in NSPoint(x: s.minX + left + 372 + gap + 212 + gap, y: s.maxY - 20 - 74 - gap - z.height) }),
-    ("playing", "Now Playing", { s, z in NSPoint(x: s.maxX - 48 - z.width, y: s.maxY - 20 - 90 - gap - z.height) })]
+    ("playing", "Now Playing", { s, z in NSPoint(x: s.maxX - 48 - z.width, y: s.maxY - 20 - 90 - gap - z.height) }),
+    ("practice", "Practice", { s, z in NSPoint(x: s.maxX - 48 - z.width, y: s.maxY - 20 - 90 - gap - 74 - gap - z.height) })]
+extension Moment { var practice: PracticeLook { PracticeLook(board: board, text: text, accent: green) } }
 final class MachinePanel: NSPanel {
     override var canBecomeKey: Bool { true }
     override func cancelOperation(_ sender: Any?) { orderOut(nil) }   // Esc
@@ -686,7 +688,7 @@ final class Wallpaper: Backdrop {
 
 final class App: Desk, NSApplicationDelegate {
     var hotspots: [(panel: NSPanel, art: NSRect)] = []
-    let sky = Sky(), wallpaper = Wallpaper(), weather = Weather(), music = NowPlaying(), power = Power(), stock = loadStock(Bundle.main.resourceURL!)
+    let sky = Sky(), wallpaper = Wallpaper(), weather = Weather(), music = NowPlaying(), power = Power(), practice = Practice(), stock = loadStock(Bundle.main.resourceURL!)
     lazy var tram = Tram(on: wallpaper)
     var machine: MachinePanel?
     override func ready(_ name: String) -> Bool { name != "playing" || !music.app.isEmpty }
@@ -728,6 +730,7 @@ final class App: Desk, NSApplicationDelegate {
         add("vending", Live(sky: sky) { [unowned self] in VendingSign(m: $0, cans: stock.cans, tap: showMachine) })
         struct LiveTimetable: View { @ObservedObject var t: Tram; let sky: Sky; var body: some View { Live(sky: sky, every: t.alarm == nil ? 60 : 10) { Timetable(m: $0, place: t.place, alarm: t.alarm, dial: t.dial, call: t.call, turn: t.turn, toggle: t.toggle, dismiss: t.dismiss) } } }
         let table = add("timetable", LiveTimetable(t: tram, sky: sky)), sign = add("playing", LivePlaying(p: music, sky: sky))
+        practice.live(in: add("practice", Live(sky: sky) { [practice] in PracticeSign(p: practice, look: $0.practice) }))
         music.changed = { [unowned self] in refresh() }
         NotificationCenter.default.addObserver(forName: NSWindow.didChangeOcclusionStateNotification, object: sign.panel, queue: .main) { [unowned self] _ in music.visible = sign.panel.occlusionState.contains(.visible) }
         refresh(); weather.start(); music.start()
@@ -772,6 +775,7 @@ final class App: Desk, NSApplicationDelegate {
     need(!stock.lockers.isEmpty && stock.lockers.allSatisfy { $0.icon != nil && !$0.members.isEmpty && $0.members.allSatisfy { $0.icon != nil } }, "a locker is empty or missing its icon")
     let sky = try! JSONDecoder().decode(Forecast.self, from: Data(#"{"current":{"time":"x","temperature_2m":24.6,"weather_code":2,"is_day":1},"daily":{"temperature_2m_max":[29.1],"temperature_2m_min":[17.8]}}"#.utf8))
     need(sky.look.text == "Partly cloudy", "weather code 2 should be partly cloudy")
+    checkPractice()
     func save<V: View>(_ v: V, _ name: String) { png(v, "\(dir)/\(name).png") }
     for (m, b) in [(at(8, 20), Battery(percent: 64, plugged: false)), (at(14, 5), Battery(percent: 100, plugged: true)), (at(18, 10), Battery(percent: 41, plugged: true)), (at(22, 47), Battery(percent: 14, plugged: false))] {
         let tag = m.now.painting
@@ -780,6 +784,7 @@ final class App: Desk, NSApplicationDelegate {
         save(VendingSign(m: m, cans: stock.cans, tap: {}), "\(tag)-vending")
         for (state, place, alarm) in [("", Tram.Place.away, nil), ("-set", .away, m.date + 95 * 60), ("-coming", .coming, nil), ("-here", .here, nil)] { save(Timetable(m: m, place: place, alarm: alarm, dial: 22 * 60 + 40), "\(tag)-timetable\(state)") }
         save(Machine(m: m, stock: stock, running: Set(stock.cans.prefix(4).map(\.id)), open: { _ in }), "\(tag)-machine")
+        for page in practicePages() { save(PracticeSign(p: page.p, look: m.practice), "\(tag)-practice\(page.name)") }
     }
     save(WeatherSign(m: at(14, 5), f: nil, note: "Click for weather", tap: {}, flip: {}), "weather-off")
     save(Machine(m: at(14, 5), stock: stock, running: [], open: { _ in }, group: "Research"), "machine-research")

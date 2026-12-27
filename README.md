@@ -61,6 +61,7 @@ It lists what is on and asks what should go: app icons, folder icons, wallpaper,
 Good to know:
 
 - Kamkhoi's sign hangs at the top left of the desktop. Click it for the next painting, and after the last one for your own pictures. The one you pick stays until the next change on the clock, and then the wallpaper follows the day again.
+- The Practice widget is for people who learn a language with mcp.datahashira.com. Press "Sign in" once, pick a deck, and match each word with its meaning. Then it shows what moved, and "Next" deals the next set. It saves into the same account as the Play page of dashboard.datahashira.com. Without a network it keeps a finished game and sends it later. To sign out, right-click it. If you don't need it, right-click it and hide it.
 - Drag a widget wherever you like it. To make it bigger or smaller, move the pointer to one of its sides or corners until it lights up, and pull. Right-click a widget to hide it, or to give all of them their places and sizes back.
 - This repo is private, so for now the download and the line for Terminal only work for GitHub accounts with access to it.
 - If you build it yourself on a new Mac, macOS first offers to install its command line tools. Accept, wait until they are there, and paste the line again.

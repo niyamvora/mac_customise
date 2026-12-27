@@ -195,16 +195,24 @@ final class Widget {
     let name, label: String, panel: Panel, host: NSView, zoom = Zoom(), home: () -> NSPoint
     private(set) var grips: [Grip] = []
     private let base: NSSize, store: UserDefaults?   // without one it remembers nothing, for the check
+    var arrived: () -> Void = {}, extras: () -> [NSMenuItem] = { [] }   // the pointer has come to it; what else is in its menu
     var k: Double { zoom.k }
-    /// Keeps the grips at the rim while the window changes.
-    private final class Box: NSView { var placed: () -> Void = {}; override func layout() { super.layout(); placed() }; override func setFrameSize(_ s: NSSize) { super.setFrameSize(s); placed() } }
+    /// Keeps the grips at the rim while the window changes, and knows when the pointer comes, also while another app is in front.
+    private final class Box: NSView {
+        var placed: () -> Void = {}, arrived: () -> Void = {}
+        override func layout() { super.layout(); placed() }
+        override func setFrameSize(_ s: NSSize) { super.setFrameSize(s); placed() }
+        override func updateTrackingAreas() { trackingAreas.forEach(removeTrackingArea); addTrackingArea(NSTrackingArea(rect: bounds, options: [.mouseEnteredAndExited, .activeAlways], owner: self)) }
+        override func mouseEntered(with event: NSEvent) { arrived() }
+        override func mouseExited(with event: NSEvent) {}
+    }
 
     init<V: View>(_ name: String, _ label: String, _ view: V, in make: (Zoomed<V>) -> ClickThroughHost<Zoomed<V>>, store: UserDefaults? = .standard, home: @escaping (NSSize) -> NSPoint) {
         let host = make(Zoomed(zoom: zoom, view: view)), size = host.fittingSize, box = Box(frame: NSRect(origin: .zero, size: size))
         host.sizingOptions = []; host.frame = box.bounds; host.autoresizingMask = [.width, .height]; box.addSubview(host)
         self.name = name; self.label = label; self.host = host; self.store = store; base = size; panel = desktopPanel(name, box, size); self.home = { home(size) }
         for (x, y) in [(-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (-1, 1), (1, -1), (1, 1)] { let g = Grip(x, y, self); grips.append(g); box.addSubview(g) }
-        box.placed = { [unowned self, unowned box] in grips.forEach { $0.place(in: box.bounds) } }; box.placed()
+        box.placed = { [weak self, unowned box] in self?.grips.forEach { $0.place(in: box.bounds) } }; box.placed(); box.arrived = { [weak self] in self?.arrived() }
         zoom.base = size; panel.isMovableByWindowBackground = true
         guard let store else { return }
         panel.setFrame(fit((store.dictionary(forKey: "sizes")?[name] as? Double).map { min(max($0, Widget.least), Widget.most) } ?? 1, panel.frame, 1, -1), display: false)
@@ -255,7 +263,7 @@ class Desk: NSObject {
     /// The right-click menu: hide this one, or tick any of them on and off. A theme can have it on the bare wallpaper and in the painting too, so that hidden widgets can always come back.
     func menu(on name: String? = nil) -> NSMenu {
         let m = NSMenu()
-        if let w = panels.first(where: { $0.name == name }) { m.addItem(Item("Hide \(w.label)") { [unowned self] in hidden.insert(w.name) }); m.addItem(.separator()) }
+        if let w = panels.first(where: { $0.name == name }) { w.extras().forEach(m.addItem); m.addItem(Item("Hide \(w.label)") { [unowned self] in hidden.insert(w.name) }); m.addItem(.separator()) }
         for w in panels { m.addItem(Item(w.label, ticked: !hidden.contains(w.name)) { [unowned self] in hidden.formSymmetricDifference([w.name]) }) }
         m.addItem(.separator())
         if hidden.isEmpty { m.addItem(Item("Hide All") { [unowned self] in hidden = Set(panels.map(\.name)) }) } else { m.addItem(Item("Show All") { [unowned self] in hidden = [] }) }

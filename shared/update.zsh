@@ -25,5 +25,5 @@ fi
 main || { echo "This folder has changes of its own, so the update has to be merged by hand: $PWD"; exit 1 }
 git merge -q --ff-only origin/main || exit 1   # stops before it would touch a file that you have changed
 on=$(cat ~/Library/"Application Support"/mac_customise/on/widgets 2>/dev/null)
-if [[ -d themes/$on/macbook/src ]] && ! git diff --quiet $old HEAD -- shared/desk.swift themes/$on/macbook/src; then themes/$on/macbook/theme on widgets; fi   # they run all the time, so they get the new ones now
+if [[ -d themes/$on/macbook/src ]] && ! git diff --quiet $old HEAD -- shared/{desk,practice}.swift themes/$on/macbook/src; then themes/$on/macbook/theme on widgets; fi   # they run all the time, so they get the new ones now
 exec app/make

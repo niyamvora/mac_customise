@@ -49,7 +49,9 @@ struct WindowSign: View {
 }
 
 /// The widgets, and where they sit until you drag them somewhere else.
-let homes: Desk.Homes = [("sign", "Painting switch", { s, z in NSPoint(x: s.minX + 48, y: s.maxY - 24 - z.height) })]
+let homes: Desk.Homes = [("sign", "Painting switch", { s, z in NSPoint(x: s.minX + 48, y: s.maxY - 24 - z.height) }),
+                         ("practice", "Practice", { s, z in NSPoint(x: s.minX + 48, y: s.maxY - 24 - 118 - 14 - z.height) })]
+let forest = PracticeLook(accent: Color(0x3D6655), corner: 22)   // the park's fence
 /// All of the sign is one button, and it can be dragged to another place.
 final class SignHost<V: View>: ClickThroughHost<V> {
     var click: () -> Void = {}
@@ -66,10 +68,11 @@ final class SignHost<V: View>: ClickThroughHost<V> {
 
 final class App: Desk, NSApplicationDelegate {
     // ponytail: main screen only; one sign and one backdrop for every NSScreen if an external display needs them
-    let sky = Sky(), wallpaper = Backdrop()
+    let sky = Sky(), wallpaper = Backdrop(), practice = Practice()
     var over: NSPanel?
     func applicationDidFinishLaunching(_ n: Notification) {
         add("sign", Live(sky: sky) { [sky] in WindowSign(m: $0, flip: sky.flip) }, in: { [sky] in let h = SignHost(rootView: $0); h.click = sky.flip; return h })
+        practice.live(in: add("practice", PracticeSign(p: practice, look: forest)))
         let over = desktopPanel("wallpaper", wallpaper, screen.frame.size); self.over = over
         over.level = NSWindow.Level(Int(CGWindowLevelForKey(.desktopIconWindow)) - 1); over.ignoresMouseEvents = true   // under Finder's icons, and the clicks are Finder's too
         let fit = { [unowned self] in over.setFrame(screen.frame, display: true) }; fit()
@@ -90,7 +93,8 @@ final class App: Desk, NSApplicationDelegate {
     host.mouseDown(with: mouse(.leftMouseDown, 50, 50)); host.mouseDragged(with: mouse(.leftMouseDragged, 80, 40)); host.mouseUp(with: mouse(.leftMouseUp, 50, 50))
     need(clicks == 1 && p.frame.origin == NSPoint(x: 30, y: -10), "a drag should move the sign and not count as a click")
     let noon = Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 26, hour: 14, minute: 5))!
-    for p in phases { png(WindowSign(m: Moment(noon, look: p), flip: {}), "\(dir)/\(p.painting)-sign.png") }
+    checkPractice()
+    for p in phases { png(WindowSign(m: Moment(noon, look: p), flip: {}), "\(dir)/\(p.painting)-sign.png"); for page in practicePages() { png(PracticeSign(p: page.p, look: forest), "\(dir)/\(p.painting)-practice\(page.name).png") } }
     png(WindowSign(m: Moment(noon, yours: true), flip: {}), "\(dir)/yours-sign.png")
     list(homes, dir)
     print("check passed")
