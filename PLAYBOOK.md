@@ -306,6 +306,18 @@ After a push, every Themes app that was built from this repo offers the update b
 
 **Before making the code public:** start a new repo, because the old versions stay in this one's history. Leave out `shared/folders.txt`, `android.txt` and `ios.txt` (your folders and installed apps), replace the 16 Apple symbols in `shared/apps.txt`, and remember that app logos belong to their owners. The download has none of the first two.
 
+### On the VS Code Marketplace
+
+Every theme's VS Code colours and file icons are also in the public repo [niyam-vscode](https://github.com/niyamvora/niyam-vscode), under the theme's own name (so "Kamakura", not "Tanaka"). After a change here:
+
+1. Copy everything over: `python3 shared/vscode/publish.py ../niyam-vscode`. It stops if a logo is missing or unused, and never deletes anything over there.
+2. In `../niyam-vscode`, raise `version` in the theme's `package.json`, write a line in its `CHANGELOG.md`, and commit and push.
+3. On GitHub, open Actions, then Publish, then "Run workflow". It needs no key, only the Trusted Publishing policy on the [publisher page](https://marketplace.visualstudio.com/manage).
+
+A new theme needs its own `README.md`, `CHANGELOG.md`, `.vscodeignore`, `icon.png` and pictures over there, and its name in `.github/workflows/publish.yml`. Its first version goes up by hand: `npx @vscode/vsce package` in its folder, then upload the `.vsix` on the publisher page.
+
+A new logo in `shared/vscode/logos` that has a licence of its own (Simple Icons names it) needs a row in `shared/licenses/logos.md`. If the licence forbids changes or selling (ND or NC), don't use it, and draw a letter in `fileicons.py`.
+
 ## Your rules
 
 Follow them for every theme unless you say otherwise.

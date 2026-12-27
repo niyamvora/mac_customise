@@ -7,6 +7,7 @@ COAT, FUR, NOSE = ("#737A8C", "#424754"), ("#EFE6D3", "#FFFBF2"), ("#23252D", "#
 ears = lambda c: f'<path fill="{c}" stroke="{c}" stroke-width="3" stroke-linejoin="round" d="M4.300 9 5.500 2.200 9.300 5.500V9zM19.700 9 18.500 2.200 14.700 5.500V9z"/>'
 tag = lambda inside: ears("{c}") + '<rect fill="{c}" x=".8" y="5.300" width="22.400" height="17.900" rx="4.600"/>' + inside
 letters = lambda d, w=2.3: tag(line(d, w))
+letter = lambda d: tag(f'<g transform="translate(2.880 5.180) scale(.76)">{line(d, 3)}</g>')
 paw = lambda x, y, s: f'<g transform="translate({x} {y}) scale({s})"><circle cx="-3.500" cy="0" r="1.300"/><circle cx="-1.250" cy="-1.900" r="1.450"/><circle cx="1.250" cy="-1.900" r="1.450"/><circle cx="3.500" cy="0" r="1.300"/><path d="M0 .3c1.600 0 3.100 2.300 3.100 3.600 0 1.400-1.500 1.300-3.100 1.300s-3.100.1-3.100-1.300C-3.100 2.600-1.600.3 0 .3z"/></g>'
 M, S = "M4.500 18.200V11.200l3.100 3.900 3.100-3.900v7", "c-.5-1.100-1.500-1.600-2.700-1.600-1.500 0-2.600.8-2.600 2 0 2.900 5.500 1.400 5.500 4.300 0 1.300-1.200 2.100-2.800 2.100-1.400 0-2.500-.6-3-1.800"
 SHAPES = {
@@ -21,9 +22,9 @@ SHAPES = {
     "archive": '<path fill="{c}" d="M5 11h14l3.300 8.700A2 2 0 0 1 20.400 22.300H3.600A2 2 0 0 1 1.700 19.700z"/><circle fill="{c}" cx="8" cy="7.600" r="2.500"/><circle fill="{c}" cx="13" cy="5.300" r="2.500"/><circle fill="{c}" cx="16.300" cy="8.300" r="2"/>' + line("M8.500 16.700h7", 2.6),   # a full bowl
     "chip": '<path fill="{c}" transform="rotate(-38 12 12)" d="M6.500 9.300h11a3.300 3.300 0 1 1 4.700 2.700 3.300 3.300 0 1 1-4.700 2.700h-11A3.300 3.300 0 1 1 1.800 12a3.300 3.300 0 1 1 4.700-2.700z"/>',   # a bone
 }
-BACK = dict(swift='<rect fill="{k}" x="1" y="1" width="22" height="22" rx="6"/>', npm='<rect fill="{k}" x="1" y="1" width="22" height="22"/>', nextdotjs='<circle fill="{k}" cx="12" cy="12" r="11.800"/>', sass='<circle fill="{k}" cx="12" cy="12" r="11.800"/>', yarn='<circle fill="{k}" cx="12" cy="12" r="11.800"/>')
+BACK = dict(swift='<rect fill="{k}" x="1" y="1" width="22" height="22" rx="6"/>', npm='<rect fill="{k}" x="1" y="1" width="22" height="22"/>', nextdotjs='<circle fill="{k}" cx="12" cy="12" r="11.800"/>', yarn='<circle fill="{k}" cx="12" cy="12" r="11.800"/>', ruff='<rect fill="{k}" x="1" y="1" width="22" height="22" rx="3"/>')
 def logo(d, art):   # cut out of the tag. A logo that is itself a filled square or circle becomes one with the tag, so that only what is in it shows
-    s = {"react": .7, "graphql": .66, "jest": .66, "figma": .66, "firebase": .64, "swift": .74, "npm": .74, "nextdotjs": .74, "sass": .74, "yarn": .74}.get(art, .58)
+    s = {"react": .7, "graphql": .66, "jest": .66, "figma": .66, "firebase": .64, "swift": .74, "npm": .74, "nextdotjs": .74, "yarn": .74, "ruff": .74}.get(art, .58)
     return tag(f'<g transform="translate({12 - 12 * s:.2f} {14.300 - 12 * s:.2f}) scale({s})">{BACK.get(art, "")}<path fill="{{{"c" if art in BACK else "k"}}}" d="{d}"/></g>')
 
 pen = lambda d: f'<path fill="none" stroke="{{k}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="{d}"/>'
