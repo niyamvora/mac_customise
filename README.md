@@ -30,7 +30,7 @@ Three parts need your OK, each of them only once:
 
 **Updates:** each time it opens, the app looks on GitHub for something newer. If there is, it says so at the bottom left, with what is new. Nothing changes before you press **Update**. If you built the app yourself, it then gets the new code and builds itself again. A downloaded app opens the page with the new download.
 
-**Battery and speed:** Themes only runs while its window is open. It is there in a third of a second, takes about 160 MB of memory, and rests while you only look at it. After you close it, only the widgets stay, if you picked some. All of Kamakura's together take less than a thousandth of one processor core and about 35 MB. The wallpaper changes with the clock without any help, because macOS does that itself. (Measured on an M5 Pro in December 2026.)
+**Battery and speed:** Themes only runs while its window is open. It is there in a third of a second, takes about 160 MB of memory, and rests while you only look at it. After you close it, only the widgets stay, if you picked some. All of Kamakura's together take less than a thousandth of one processor core and about 30 MB. The wallpaper changes with the clock without any help, because macOS does that itself. (Measured on an M5 Pro in December 2026.)
 
 ## Without the app
 

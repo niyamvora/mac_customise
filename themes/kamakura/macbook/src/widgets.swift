@@ -92,28 +92,26 @@ final class Power: ObservableObject {
 
 struct BatteryTram: View {
     let m: Moment, b: Battery
+    private func box(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ r: CGFloat, _ fill: Color, _ line: CGFloat = 2.5) -> some View {
+        let p = Path(roundedRect: CGRect(x: x, y: y, width: w, height: h), cornerRadius: r, style: .continuous)
+        return p.fill(fill).overlay { if line > 0 { p.stroke(ink, lineWidth: line) } }
+    }
+    private func line(_ pts: [CGPoint], _ w: CGFloat, _ color: Color) -> some View { Path { $0.addLines(pts) }.stroke(color, style: .init(lineWidth: w, lineCap: .round, lineJoin: .round)) }
+    /// Shapes and no Canvas: that one is drawn again every minute, and macOS then tidies up after it once a second for half a minute.
     var body: some View {
-        Canvas { c, _ in
-            func box(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ r: CGFloat, _ fill: Color, _ line: CGFloat = 2.5) {
-                let p = Path(roundedRect: CGRect(x: x, y: y, width: w, height: h), cornerRadius: r, style: .continuous)
-                c.fill(p, with: .color(fill)); if line > 0 { c.stroke(p, with: .color(ink), lineWidth: line) }
-            }
-            func line(_ pts: [CGPoint], _ w: CGFloat, _ color: Color = ink) {
-                var p = Path(); p.addLines(pts); c.stroke(p, with: .color(color), style: .init(lineWidth: w, lineCap: .round, lineJoin: .round))
-            }
-            let wire = m.dark ? cream.opacity(0.7) : ink
+        let wire = m.dark ? cream.opacity(0.7) : ink, lit = Int((Double(b.percent) / 10).rounded(.up)), low = b.percent <= 20
+        ZStack {
             line([CGPoint(x: 3, y: 14), CGPoint(x: 369, y: 14)], 1.5, wire)
             line(b.plugged ? [CGPoint(x: 168, y: 34), CGPoint(x: 182, y: 25), CGPoint(x: 170, y: 15)] : [CGPoint(x: 168, y: 34), CGPoint(x: 190, y: 30), CGPoint(x: 172, y: 28)], 3, wire)
             line(b.plugged ? [CGPoint(x: 158, y: 15), CGPoint(x: 182, y: 15)] : [CGPoint(x: 160, y: 28), CGPoint(x: 184, y: 28)], 3, wire)
-            for x in [62.0, 96, 262, 296] { box(x, 84, 16, 16, 8, Color(0x6E7078)) }
+            ForEach([62.0, 96, 262, 296], id: \.self) { box($0, 84, 16, 16, 8, Color(0x6E7078)) }
             line([CGPoint(x: 3, y: 102), CGPoint(x: 369, y: 102)], 3, m.dark ? cream.opacity(0.7) : Color(0x7A5A48))
             box(22, 33, 328, 56, 13, green)                                    // body
-            c.fill(Path(CGRect(x: 23.5, y: 45, width: 325, height: 24)), with: .color(cream))
-            c.fill(Path(CGRect(x: 23.5, y: 74, width: 325, height: 2)), with: .color(yellow))
-            let lit = Int((Double(b.percent) / 10).rounded(.up)), low = b.percent <= 20
-            for i in 0..<10 { box(36 + CGFloat(i) * 23, 47, 18, 20, 4, i < lit ? (low ? red : yellow) : Color(0x59606B), 2) }
+            Path(CGRect(x: 23.5, y: 45, width: 325, height: 24)).fill(cream)
+            Path(CGRect(x: 23.5, y: 74, width: 325, height: 2)).fill(yellow)
+            ForEach(0..<10) { i in box(36 + CGFloat(i) * 23, 47, 18, 20, 4, i < lit ? (low ? red : yellow) : Color(0x59606B), 2) }
             box(272, 41, 68, 28, 6, ink, 0)                                    // destination sign
-            c.draw(Text("\(b.percent)%").font(.system(size: 18, weight: .heavy, design: .rounded).monospacedDigit()).foregroundColor(low ? Color(0xFF8A75) : yellow), at: CGPoint(x: 306, y: 55))
+            Text("\(b.percent)%").font(.system(size: 18, weight: .heavy, design: .rounded).monospacedDigit()).foregroundStyle(low ? Color(0xFF8A75) : yellow).position(x: 306, y: 55)
             box(336, 76, 9, 7, 3, b.plugged ? yellow : paper, 1.5)
         }
         .frame(width: 372, height: 112).modifier(Board(m: m))
@@ -280,11 +278,10 @@ struct BarberPole: View {
     /// The 52 points that show, and above them the 48 after which they repeat.
     private struct Stripes: View {
         var body: some View {
-            Canvas { c, z in
-                for i in 0..<11 {
+            ZStack {
+                ForEach(0..<11) { i in
                     let y = CGFloat(i) * 12 - 24
-                    var p = Path(); p.addLines([CGPoint(x: 0, y: y + 14), CGPoint(x: z.width, y: y), CGPoint(x: z.width, y: y + 12), CGPoint(x: 0, y: y + 26)]); p.closeSubpath()
-                    c.fill(p, with: .color([Color(0x3F62A6), paper, Color(0xCF4A3C), paper][i % 4]))
+                    Path { $0.addLines([CGPoint(x: 0, y: y + 14), CGPoint(x: 20, y: y), CGPoint(x: 20, y: y + 12), CGPoint(x: 0, y: y + 26)]) }.fill([Color(0x3F62A6), paper, Color(0xCF4A3C), paper][i % 4])
                 }
             }.frame(width: 20, height: 100)
         }

@@ -310,7 +310,7 @@ Follow them for every theme unless you say otherwise.
 - The icon of the Themes app takes nothing from the themes, because there will be more of them. It is drawn in `app/icon.swift`.
 - Icons go on the main folders and on the folders on your Desktop. Folders inside them stay plain for now, unless `shared/folders.txt` lists them.
 - The Dock stays visible. The launcher opens from a sign on the desktop, not a keyboard shortcut.
-- Nothing may use battery or slow the Mac down. A widget doesn't look every few seconds whether something has changed: macOS tells it. What moves for long is a Core Animation layer, never a drawing that is made again for each step. With all widgets on, `top -l 2 -s 180 -pid $(pgrep -x Tanaka) -stats cpu,idlew,power,mem,time` shows less than 0.2 seconds more TIME in its second line, and about 15 more wake-ups (IDLEW).
+- Nothing may use battery or slow the Mac down. A widget doesn't look every few seconds whether something has changed: macOS tells it. What moves for long is a Core Animation layer, never a drawing that is made again for each step. A widget that is always there is made of shapes, not of a `Canvas`: that one is drawn again every minute, and macOS then tidies up after it once a second for half a minute. With all widgets on, `top -l 2 -s 180 -pid $(pgrep -x Tanaka) -stats cpu,idlew,power,mem,time` shows less than 0.1 seconds more TIME in its second line, and hardly any more wake-ups (IDLEW).
 - Your password is asked once, for `shared/helper.swift`, and never again. So nothing else may need `sudo`.
 - One place in four lights changes with a slow fade: no ring, no slide. Four different scenes change at once.
 - You change the phone wallpapers yourself.
