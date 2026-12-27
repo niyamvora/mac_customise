@@ -6,7 +6,7 @@ Themes for a Mac, and an app to look at them and mix them.
 
 1. Download **Themes.dmg** from the [newest release](https://github.com/niyamvora/mac_customise/releases/latest).
 2. Open it and drag **Themes** into the Applications folder.
-3. Open Themes. The first time, macOS says that it could not verify the app, because Apple has not checked it yet. Press Done, open System Settings > Privacy & Security, scroll down and press **Open Anyway**.
+3. Open Themes. The first time, macOS asks whether you want to open an app from the internet. Press **Open**. Apple has checked it for malicious software.
 
 It needs macOS 14 or newer, and nothing else. Or build it yourself from the newest code: open Terminal, paste this and press Return.
 

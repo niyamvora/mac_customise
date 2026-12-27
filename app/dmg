@@ -46,9 +46,11 @@ done
 codesign --verify --deep --strict $app
 mkdir -p $out; if [[ $1 == app ]]; then rm -rf $out/Themes.app; mv $app $out/; exit; fi
 
+apple() { xcrun notarytool submit $1 ${=NOTARY} --wait; xcrun stapler staple $2 }   # sends the first one, and attaches Apple's OK to the second, so that a Mac without a network sees it too
+if [[ -n $NOTARY ]]; then ditto -c -k --keepParent $app $work/Themes.zip; apple $work/Themes.zip $app; fi
 mkdir $work/dmg; mv $app $work/dmg/; ln -s /Applications $work/dmg/Applications
 hdiutil create -quiet -ov -volname Themes -srcfolder $work/dmg -fs APFS -format ULFO $out/Themes.dmg
 [[ -z $who ]] || codesign --timestamp --sign $who $out/Themes.dmg
-[[ -z $NOTARY ]] || { xcrun notarytool submit $out/Themes.dmg ${=NOTARY} --wait; xcrun stapler staple $out/Themes.dmg }
+[[ -z $NOTARY ]] || apple $out/Themes.dmg $out/Themes.dmg
 echo "$out/Themes.dmg is ready, $(( $(stat -f %z $out/Themes.dmg) / 1000000 )) MB, signed by ${who:-nobody}."
 [[ -n $NOTARY ]] || echo "Apple has not looked it over yet, so another Mac warns before it opens. The first lines of this script say how to change that."

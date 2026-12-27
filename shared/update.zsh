@@ -19,7 +19,7 @@ main() { [[ $(git branch --show-current) == main ]] && { git merge-base --is-anc
 old=$@[-1]; git cat-file -e $old^{commit} 2>/dev/null || old=HEAD
 if [[ $1 != get ]]; then
   git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=10 fetch -q origin main 2>/dev/null && main 2>/dev/null || exit 0
-  git log --format=%s $old..origin/main -- . ':!*.md' ':!themes/*/android' ':!shared/check.zsh'   # what changes nothing on a Mac is no news
+  git log --format=%s $old..origin/main -- . ':!*.md' ':!themes/*/android' ':!shared/check.zsh' ':!app/dmg' ':!app/public'   # what changes nothing on a Mac is no news
   exit 0
 fi
 main || { echo "This folder has changes of its own, so the update has to be merged by hand: $PWD"; exit 1 }

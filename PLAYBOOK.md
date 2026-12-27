@@ -295,7 +295,13 @@ After a push, every Themes app that was built from this repo offers the update b
 
 1. Raise `version` at the top of `app/make`, and commit and push. A downloaded app only notices a higher number than its own.
 2. If the new theme draws something for a popular app or folder, give it a row in `app/public/apps.txt` or `folders.txt`. These lists take the place of yours, so your folders and Apple's symbols stay out of the download.
-3. Run `app/dmg`. It makes `app/build/Themes.dmg` in about a minute, and the first lines of that script say how Apple gets to check it.
+3. Make `app/build/Themes.dmg` and have Apple check it. That takes a few minutes, and the key for it is the one of OpenNotch:
+
+   ```bash
+   (source ~/Code/miniprojects/nook/OpenNotch/release.env; NOTARY="--key $ASC_KEY_PATH --key-id $ASC_KEY_ID --issuer $ASC_ISSUER_ID" app/dmg)
+   ```
+
+   `app/dmg` alone makes one that Apple has not checked, and other Macs then warn before they open it.
 4. `gh release create v1.2 app/build/Themes.dmg --title "Themes 1.2" --notes "What is new"`
 
 **Before making the code public:** start a new repo, because the old versions stay in this one's history. Leave out `shared/folders.txt`, `android.txt` and `ios.txt` (your folders and installed apps), replace the 16 Apple symbols in `shared/apps.txt`, and remember that app logos belong to their owners. The download has none of the first two.

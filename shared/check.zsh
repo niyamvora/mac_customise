@@ -126,7 +126,7 @@ update)   # from a pretend GitHub
   news() { $here/shared/update.zsh $(g $here rev-parse HEAD) }
   old=$(g $here rev-parse HEAD); run widgets=kamkhoi
   ok "without anything new it says nothing" '[[ -z "$(news)" ]]'
-  new "New window" app/stage.swift; new "Better sign" themes/kamkhoi/macbook/src/widgets.swift; new "Only words" README.md
+  new "New window" app/stage.swift; new "Better sign" themes/kamkhoi/macbook/src/widgets.swift; new "Only words" README.md; new "Only the download" app/dmg
   ok "what is new is listed, without what changes nothing" '[[ "$(news)" == $'"'Better sign\nNew window'"' ]]'
   ok "the update comes in, the widgets that are on get the new ones, and the app opens again" ': > $CHECK/log; $here/shared/update.zsh get $old >> $CHECK/out 2>&1 && [[ -z "$(news)" && -x $CHECK/Applications/Themes.app/Contents/MacOS/Themes ]] && grep -q "launchctl bootstrap.*kamkhoi" $CHECK/log && grep -q "^open .*Themes.app" $CHECK/log && [[ "$($here/shared/update.zsh $old)" == "Better sign"* ]]'
   new "Another window" app/stage.swift; print "// mine" >> $here/app/stage.swift
