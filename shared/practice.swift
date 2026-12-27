@@ -36,7 +36,7 @@ struct Game {
     struct Stage { let words: [Word]; var guide: Word? }
     let id = UUID(), deck: WordDeck, language: String, stages: [Stage]
     private(set) var stage = 0, meanings: [Word] = [], writtens: [Word] = [], matched: Set<String> = [], held: (side: Side, word: Word)?
-    private(set) var pairs = 0, misses = 0, hints = 0, seconds = 0.0, first: [String: String] = [:], missed: [Word] = []
+    private(set) var pairs = 0, row = 0, misses = 0, hints = 0, seconds = 0.0, first: [String: String] = [:], missed: [Word] = []   // row = pairs without a miss or a hint in between
     private var touched: Date
 
     /// New words come in one after the other, and then the group is matched twice more. Other decks are played as they were dealt.
@@ -63,14 +63,16 @@ struct Game {
         guard !matched.contains(word.item_key) else { return .nothing }
         guard let other = held, other.side != side else { held = (side, word); return .held }
         held = nil
-        guard other.word == word else { misses += 1; miss(other.word); miss(word); note(side == .written ? word : other.word, "wrong"); return .wrong }
+        guard other.word == word else { misses += 1; row = 0; miss(other.word); miss(word); note(side == .written ? word : other.word, "wrong"); return .wrong }
         if meanings.count - matched.count > 1 { note(word, "right") }
-        pairs += 1; matched.insert(word.item_key); return .pair
+        pairs += 1; row += 1; matched.insert(word.item_key); return .pair
     }
+    /// The sound for the pair you have just made: the end of the game, every fifth pair, every third in a row, or any other.
+    var cheer: String { finished ? "complete" : pairs % 5 == 0 ? "xp" : row % 3 == 0 ? "streak" : "correct" }
     /// The partner of the word you are holding, or else any open pair.
     mutating func hint(at now: Date = Date()) -> Word? {
         guard let w = held?.word ?? meanings.first(where: { !matched.contains($0.item_key) }) else { return nil }
-        touch(now); hints += 1; miss(w); note(w, "hint"); return w
+        touch(now); hints += 1; row = 0; miss(w); note(w, "hint"); return w
     }
     mutating func next() { if cleared, !finished { stage += 1; lay() } }
 
@@ -109,6 +111,9 @@ final class Practice: NSObject, ObservableObject, ASWebAuthenticationPresentatio
     private var session: ASWebAuthenticationSession?
     private lazy var quit = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
     private lazy var voice = AVSpeechSynthesizer()
+    static let sounds = ["tap", "select", "correct", "wrong", "xp", "streak", "complete"]   // shared/sounds, the ones of the Play page
+    private var players: [String: NSSound] = [:]
+    private weak var widget: Widget?
     // the check puts a pretend server and a pretend browser in here
     lazy var send: (URLRequest) async throws -> (Data, Int) = { [web] in let (d, a) = try await web.data(for: $0); return (d, (a as? HTTPURLResponse)?.statusCode ?? 0) }
     lazy var browse: (URL) async throws -> URL = { [unowned self] in try await browser($0) }
@@ -176,7 +181,7 @@ final class Practice: NSObject, ObservableObject, ASWebAuthenticationPresentatio
     }
     /// The widgets have started. When an update or a restart ends them in the middle of a game, what you have played is kept and sent the next time.
     func live(in w: Widget) {
-        w.arrived = { [unowned self] in arrived() }; w.extras = { [unowned self] in menu() }; Task { await sync() }
+        widget = w; w.arrived = { [unowned self] in arrived() }; w.extras = { [unowned self] in menu() }; Task { await sync() }
         signal(SIGTERM, SIG_IGN); quit.setEventHandler { [unowned self] in stop(); exit(0) }; quit.resume()
     }
     /// The pointer has come to the widget.
@@ -227,7 +232,7 @@ final class Practice: NSObject, ObservableObject, ASWebAuthenticationPresentatio
     // MARK: playing
     func start(_ deck: WordDeck) {
         guard let dealt, let first = deck.rounds.first, !first.isEmpty else { return }
-        end = nil; lit = nil; game = Game(deck, dealt.language.code); guide()
+        play("tap"); end = nil; lit = nil; game = Game(deck, dealt.language.code); guide()
     }
     /// The deck that was just played, dealt anew. nil = nothing in it for now, or it isn't here yet.
     var next: WordDeck? { busy ? nil : dealt?.decks.first { $0.key == end?.game.deck.key && !$0.rounds.isEmpty } }
@@ -235,20 +240,44 @@ final class Practice: NSObject, ObservableObject, ASWebAuthenticationPresentatio
         guard let was = game, !was.cleared else { return }
         if side == .written { say(word) }
         switch game!.tap(side, word) {
-        case .wrong: light([side.rawValue + word.item_key, (side == .written ? Game.Side.meaning : .written).rawValue + was.held!.word.item_key], wrong: true, 0.6)
-        case .pair: lit = nil; if game!.cleared { let id = was.id; DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { [weak self] in self?.goOn(id) } }
-        default: break
+        case .held: play("select")
+        case .wrong: play("wrong"); light([side.rawValue + word.item_key, (side == .written ? Game.Side.meaning : .written).rawValue + was.held!.word.item_key], wrong: true, 0.6)
+        case .pair:
+            lit = nil; let g = game!; play(g.cheer)
+            throwBits([(g.meanings, 10.0), (g.writtens, 135.5)].flatMap { bits(14, from: CGRect(x: $1, y: 48 + 35 * Double($0.firstIndex(of: word)!), width: 118.5, height: 30)) }
+                + (g.finished || g.pairs % 5 == 0 ? bits(36, from: CGRect(x: 10, y: 224, width: 40, height: 26)) : []))   // places as in PracticeSign.board
+            if g.cleared { DispatchQueue.main.asyncAfter(deadline: .now() + (g.finished ? 0.9 : 0.5)) { [weak self] in self?.goOn(g.id) } }
+        case .nothing: break
         }
     }
-    func hint() { if lit == nil, let w = game?.hint() { light([Game.Side.meaning.rawValue + w.item_key, Game.Side.written.rawValue + w.item_key], wrong: false, 1.8) } }
+    func hint() { if lit == nil, let w = game?.hint() { play("tap"); show(w) } }
+    private func show(_ w: Word) { light([Game.Side.meaning.rawValue + w.item_key, Game.Side.written.rawValue + w.item_key], wrong: false, 1.8) }
+    private func play(_ name: String) {
+        guard !kept.quiet, let s = players[name] ?? Bundle.main.url(forResource: name, withExtension: "wav", subdirectory: "sounds").flatMap({ NSSound(contentsOf: $0, byReference: false) }) else { return }
+        players[name] = s; s.volume = 0.35; s.stop(); s.play()   // under the spoken word
+    }
+    /// They fly past the rim of the widget, so they have a see-through window of their own, which is gone when they are.
+    private func throwBits(_ bits: [Bit]) {
+        guard let w = widget, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
+        let rim = 90.0, f = w.panel.frame.insetBy(dx: -rim * w.k, dy: -rim * w.k), view = NSView(frame: NSRect(origin: .zero, size: f.size)), root = CALayer()
+        root.frame = view.bounds; view.layer = root; view.wantsLayer = true
+        let window = desktopPanel("bits", view, f.size); window.ignoresMouseEvents = true; window.level = w.panel.level; window.setFrame(f, display: false); window.orderFront(nil)
+        CATransaction.begin(); CATransaction.setCompletionBlock { window.orderOut(nil) }
+        for b in bits { root.addSublayer(b.layer(scale: window.backingScaleFactor, k: w.k) { CGPoint(x: ($0.x + rim) * w.k, y: f.height - ($0.y + rim) * w.k) }) }
+        CATransaction.commit()
+    }
     private func light(_ words: [String], wrong: Bool, _ seconds: Double) {
         lit = (words, wrong); DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in if self?.lit?.words == words { self?.lit = nil } }
     }
     private func goOn(_ id: UUID) {
         guard let g = game, g.id == id, g.cleared else { return }
-        if g.finished { stop() } else { game!.next(); guide() }
+        withAnimation(.easeOut(duration: 0.34)) { if g.finished { stop() } else { game!.next() } }
+        guide()
     }
-    private func guide() { if let w = game?.guide { say(w) } }
+    private func guide() {
+        guard let g = game, let w = g.guide else { return }
+        say(w); DispatchQueue.main.async { [weak self] in if self?.game?.id == g.id { self?.show(w) } }   // when its tiles are there
+    }
     /// The end, or your own end: what you have played by then counts.
     func stop() {
         guard let g = game else { return }
@@ -260,23 +289,46 @@ final class Practice: NSObject, ObservableObject, ASWebAuthenticationPresentatio
     func toDecks() { end = nil; arrived() }
     func say(_ w: Word) {
         guard !kept.quiet, let v = AVSpeechSynthesisVoice(language: dealt?.language.code) else { return }
-        let u = AVSpeechUtterance(string: spoken(w.written)); u.voice = v
+        let u = AVSpeechUtterance(string: spoken(w.written)); u.voice = v; u.rate = 0.9 * AVSpeechUtteranceDefaultSpeechRate
         voice.stopSpeaking(at: .immediate); voice.speak(u)
     }
-    func hush() { kept.quiet.toggle(); keep(); if kept.quiet { voice.stopSpeaking(at: .immediate) } }
+    func hush() { kept.quiet.toggle(); keep(); if kept.quiet { voice.stopSpeaking(at: .immediate); players.values.forEach { $0.stop() } } }
     func nextLanguage() {
         guard let dealt, !busy, let i = dealt.languages.firstIndex(where: { $0.code == dealt.language.code }) else { return }
         kept.language = dealt.languages[(i + 1) % dealt.languages.count].code; keep(); Task { await sync() }
     }
 }
 
+// MARK: what flies when two words match
+/// A leaf or a dot. Its places are those of the widget's drawing, from the top left.
+struct Bit {
+    let from, to: CGPoint, size, seconds: Double, leaf: Bool, color: Color
+    func layer(scale: Double, k: Double, at place: (CGPoint) -> CGPoint) -> CALayer {
+        let l = CAShapeLayer(), s = size * k, p = CGMutablePath(), fly = CAAnimationGroup()
+        if leaf { p.move(to: .zero); p.addArc(tangent1End: CGPoint(x: s, y: 0), tangent2End: CGPoint(x: s, y: s), radius: s); p.addArc(tangent1End: CGPoint(x: 0, y: s), tangent2End: .zero, radius: s) } else { p.addEllipse(in: CGRect(x: 0, y: 0, width: s, height: s)) }
+        l.bounds = CGRect(x: 0, y: 0, width: s, height: s); l.path = p; l.fillColor = NSColor(color).cgColor; l.contentsScale = scale; l.position = place(to); l.opacity = 0
+        fly.animations = [("position", NSValue(point: place(from)), NSValue(point: place(to))), ("transform.scale", 1, 0.2), ("opacity", 1, 0)].map { (key: String, from: Any, to: Any) in let a = CABasicAnimation(keyPath: key); a.fromValue = from; a.toValue = to; return a }
+        fly.duration = seconds; fly.timingFunction = CAMediaTimingFunction(controlPoints: 0.22, 1, 0.36, 1); l.add(fly, forKey: nil)
+        return l
+    }
+}
+/// Those of the Play page in its colours, a little smaller and not as far: they fly every way from the middle of `r`, and down a little.
+func bits(_ count: Int, from r: CGRect) -> [Bit] {
+    let colors = [0x5BC42E, 0x2FB8F0, 0xFFC42E, 0xFF5B5B, 0xB469F5, 0xFF9D2E].map { Color($0) }
+    return (0..<count).map { i in
+        let way = Double.random(in: 0...2 * .pi), far = Double.random(in: 32...84), at = CGPoint(x: r.minX + r.width * .random(in: 0.2...0.8), y: r.midY)
+        return Bit(from: at, to: CGPoint(x: at.x + cos(way) * far, y: at.y + sin(way) * far + 15), size: .random(in: 6...12), seconds: .random(in: 0.6...1), leaf: i % 2 == 0, color: colors[i % colors.count])
+    }
+}
+
 // MARK: the sign
-/// How a theme wants it: the board and what is written on it, the band at the top, and how round its corners are.
+/// How a theme wants it:the board and what is written on it, the band at the top, and how round its corners are.
 struct PracticeLook { var board = paper, text = ink; let accent: Color; var corner = 18.0 }
 
 struct PracticeSign: View {
     @ObservedObject var p: Practice
     let look: PracticeLook
+    @Environment(\.accessibilityReduceMotion) private var still
     private let bad = Color(0xCF4A3C)
     private func font(_ size: Double, _ weight: Font.Weight = .heavy) -> Font { .system(size: size, weight: weight, design: .rounded) }
 
@@ -285,9 +337,9 @@ struct PracticeSign: View {
         VStack(spacing: 0) {
             HStack(spacing: 6) { band }.font(font(15)).foregroundStyle(paper).padding(.horizontal, 14).frame(height: 38).background(look.accent).overlay(alignment: .bottom) { ink.frame(height: 3) }
             Group {
-                if let g = p.game { board(g) } else if !p.signedIn { door } else if let e = p.end { result(e.game, e.saved) } else { decks }
+                if let g = p.game { board(g) } else if !p.signedIn { door } else if let e = p.end { result(e.game, e.saved).transition(comes(from: 8)) } else { decks }
             }.padding(10).frame(maxWidth: .infinity, maxHeight: .infinity)
-        }.frame(width: 264, height: 250).background(look.board).clipShape(shape).overlay(shape.strokeBorder(ink, lineWidth: 3)).foregroundStyle(look.text)
+        }.frame(width: 264, height: 260).background(look.board).clipShape(shape).overlay(shape.strokeBorder(ink, lineWidth: 3)).foregroundStyle(look.text)
     }
 
     // MARK: its parts
@@ -306,9 +358,9 @@ struct PracticeSign: View {
         if let g = p.game {
             icon("xmark", "End this game", p.stop)
             Capsule().fill(paper.opacity(0.35)).frame(height: 8).overlay { GeometryReader { r in Capsule().fill(yellow).frame(width: max(8, r.size.width * g.progress)) } }
+                .animation(still ? nil : .easeOut(duration: 0.6), value: g.progress)
                 .accessibilityElement().accessibilityLabel("Done").accessibilityValue("\(Int(g.progress * 100)) percent")
-            icon("lightbulb.fill", "Hint", p.hint)
-            icon(p.kept.quiet ? "speaker.slash.fill" : "speaker.wave.2.fill", p.kept.quiet ? "Say the words" : "Don't say the words", p.hush)
+            icon(p.kept.quiet ? "speaker.slash.fill" : "speaker.wave.2.fill", p.kept.quiet ? "Sounds on" : "Sounds off", p.hush)
         } else {
             Text(p.signedIn ? p.end?.game.deck.label ?? "Practice" : "Practice"); Spacer(minLength: 0)
             if p.signedIn, p.end == nil, let d = p.dealt {
@@ -349,27 +401,61 @@ struct PracticeSign: View {
     private func back(_ d: Date) -> String { d < Date() ? "Now" : "Back " + (Calendar.current.isDateInToday(d) ? clock(d) : d.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))) }
 
     private func board(_ g: Game) -> some View {
-        HStack(spacing: 7) {
-            ForEach([Game.Side.meaning, .written], id: \.self) { side in
-                VStack(spacing: 5) {
-                    ForEach(side == .meaning ? g.meanings : g.writtens, id: \.item_key) { tile(g, side, $0) }
-                    ForEach(g.meanings.count..<max(5, g.meanings.count), id: \.self) { i in   // every tile keeps its height, and the new words still to come have their places
-                        RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(look.text.opacity(g.learning && i < g.deck.rounds[0].count ? 0.3 : 0), style: StrokeStyle(lineWidth: 1.5, dash: [4, 4]))
+        VStack(spacing: 6) {
+            HStack(spacing: 7) {
+                ForEach([Game.Side.meaning, .written], id: \.self) { side in
+                    VStack(spacing: 5) {
+                        ForEach(side == .meaning ? g.meanings : g.writtens, id: \.item_key) { tile(g, side, $0) }
+                        ForEach(g.meanings.count..<max(5, g.meanings.count), id: \.self) { i in   // every tile keeps its height, and the new words still to come have their places
+                            RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(look.text.opacity(g.learning && i < g.deck.rounds[0].count ? 0.3 : 0), style: StrokeStyle(lineWidth: 1.5, dash: [4, 4]))
+                        }
                     }
                 }
-            }
-        }
+            }.id(g.stage).transition(comes(from: 0))   // new tiles for a new board, or the old ones would move back
+            ZStack {
+                HStack(spacing: 0) {
+                    HStack(spacing: 3) { symbol("star.fill").font(.system(size: 10, weight: .black)).foregroundStyle(yellow); Text("\(g.pairs)").font(font(13).monospacedDigit()) }
+                        .overlay(alignment: .trailing) { rise(Text("+1").font(font(13)), g.pairs).offset(x: 20) }.accessibilityElement().accessibilityLabel("Pairs").accessibilityValue("\(g.pairs)")
+                    Spacer(minLength: 0)
+                    pop(Text("\(g.row) in a row").font(font(11)).opacity(g.row > 2 ? 1 : 0), g.row).accessibilityHidden(g.row < 3)
+                }.padding(.horizontal, 4)
+                Button(action: p.hint) {
+                    HStack(spacing: 4) { symbol("lightbulb.fill").font(.system(size: 11, weight: .black)); Text("Hint").font(font(13)) }.foregroundStyle(ink).frame(width: 84, height: 26)
+                        .background(yellow, in: Capsule()).overlay(Capsule().strokeBorder(ink, lineWidth: 2)).contentShape(Capsule())
+                }.buttonStyle(.plain).accessibilityLabel("Hint")
+            }.frame(height: 26)
+        }.transition(.identity)
     }
     private func tile(_ g: Game, _ side: Game.Side, _ w: Word) -> some View {
         let done = g.matched.contains(w.item_key), held = g.held?.side == side && g.held?.word == w
         let flash = p.lit?.words.contains(side.rawValue + w.item_key) == true, wrong = flash && p.lit!.wrong
         let bright = held || flash || g.guide == w, r = RoundedRectangle(cornerRadius: 8, style: .continuous), text = side == .meaning ? w.meaning : w.written
         return Button { p.tap(side, w) } label: {
-            Text(text).font(font(text.count > 22 ? 10.5 : 12.5, .bold)).lineLimit(2).minimumScaleFactor(0.7).multilineTextAlignment(.center)
-                .foregroundStyle(done || wrong ? paper : bright ? ink : look.text).padding(.horizontal, 5).frame(maxWidth: .infinity, maxHeight: .infinity)
+            pulse(shake(pop(Text(text).font(font(text.count > 22 ? 10.5 : 12.5, .bold)).lineLimit(2).minimumScaleFactor(0.7).multilineTextAlignment(.center)
+                .foregroundStyle(done || wrong ? paper : bright ? ink : look.text).padding(.leading, 5).padding(.trailing, done ? 20 : 5).frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(done ? look.accent : wrong ? bad : bright ? yellow : look.text.opacity(0.08), in: r)
-                .overlay(r.strokeBorder(held ? ink : look.text.opacity(done ? 0.3 : 0.6), lineWidth: held ? 2.5 : 1.5)).contentShape(Rectangle())
+                .overlay(r.strokeBorder(held ? ink : look.text.opacity(done ? 0.3 : 0.6), lineWidth: held ? 2.5 : 1.5))
+                .overlay(alignment: .trailing) { Tick().trim(from: 0, to: done ? 1 : 0).stroke(paper, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round)).frame(width: 9, height: 7).padding(.trailing, 7).animation(still || !done ? nil : .easeOut(duration: 0.5), value: done) }, done), wrong), flash && !wrong)
+                .contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityLabel(text).accessibilityValue(done ? "Matched" : wrong ? "Not a pair" : held ? "Picked" : bright ? "Shown" : "")
+    }
+
+    // MARK: how they move, as on the Play page. Each one plays once, when what it goes with changes, and not at all if you have less motion on in System Settings
+    private struct Tick: Shape { func path(in r: CGRect) -> Path { Path { $0.move(to: CGPoint(x: r.minX, y: r.midY)); $0.addLine(to: CGPoint(x: r.minX + r.width * 0.36, y: r.maxY)); $0.addLine(to: CGPoint(x: r.maxX, y: r.minY)) } } }
+    private func comes(from y: Double) -> AnyTransition { .asymmetric(insertion: still ? .identity : .offset(y: y).combined(with: .opacity), removal: .identity) }
+    private func pop<V: View, T: Equatable>(_ v: V, _ when: T) -> some View {
+        v.keyframeAnimator(initialValue: 1.0, trigger: when) { [still] v, s in v.scaleEffect(still ? 1 : s) } keyframes: { _ in CubicKeyframe(1.13, duration: 0.15); SpringKeyframe(1, duration: 0.19, spring: .bouncy) }
+    }
+    private func shake<V: View>(_ v: V, _ on: Bool) -> some View {
+        v.keyframeAnimator(initialValue: 0.0, trigger: on) { [on = on && !still] v, x in v.offset(x: on ? x : 0) } keyframes: { _ in
+            CubicKeyframe(-6, duration: 0.088); CubicKeyframe(6, duration: 0.088); CubicKeyframe(-4, duration: 0.088); CubicKeyframe(3, duration: 0.088); CubicKeyframe(0, duration: 0.088)
+        }
+    }
+    private func pulse<V: View>(_ v: V, _ on: Bool) -> some View {
+        v.keyframeAnimator(initialValue: 0.0, trigger: on) { [on = on && !still] v, t in v.opacity(on ? 0.625 + 0.375 * cos(2 * .pi * t) : 1) } keyframes: { _ in MoveKeyframe(0); LinearKeyframe(4, duration: 1.8) }   // four times
+    }
+    private func rise<V: View>(_ v: V, _ when: Int) -> some View {
+        v.fixedSize().keyframeAnimator(initialValue: 1.0, trigger: when) { [still] v, t in v.offset(y: -20 * t).opacity(still ? 0 : min(1, (1 - t) * 1.2)) } keyframes: { _ in MoveKeyframe(0); CubicKeyframe(1, duration: 0.9) }.accessibilityHidden(true)
     }
     private func result(_ g: Game, _ saved: Saved?) -> some View {
         VStack(spacing: 5) {
@@ -405,10 +491,13 @@ struct PracticeSign: View {
     need(g.body == nil, "a game that was only looked at should not be sent")
     need(g.tap(.meaning, w[0], at: t + 10) == .held && g.tap(.meaning, w[1], at: t + 11) == .held && g.tap(.written, w[2], at: t + 12) == .wrong, "two words that don't belong together should be wrong")
     _ = g.tap(.written, w[0], at: t + 13); need(g.tap(.meaning, w[0], at: t + 500) == .pair && g.tap(.meaning, w[0], at: t + 500) == .nothing, "two that belong together should be a pair, once")
-    need(g.hint(at: t + 501) != nil, "a hint should show an open pair")
-    for x in w[1...3] { _ = g.tap(.meaning, x, at: t + 502); _ = g.tap(.written, x, at: t + 502) }
+    var cheers = [g.cheer]
+    need(g.hint(at: t + 501) != nil && g.row == 0, "a hint should show an open pair, and end the row")
+    for x in w[1...3] { _ = g.tap(.meaning, x, at: t + 502); _ = g.tap(.written, x, at: t + 502); cheers.append(g.cheer) }
     need(g.cleared && !g.finished && g.pairs == 4 && g.seconds == 75, "a minute at most should count between two taps: \(g.seconds)")
-    g.next(); for x in [w[0], w[4]] { _ = g.tap(.written, x, at: t + 503); _ = g.tap(.meaning, x, at: t + 503) }
+    g.next(); for x in [w[0], w[4]] { _ = g.tap(.written, x, at: t + 503); _ = g.tap(.meaning, x, at: t + 503); cheers.append(g.cheer) }
+    need(cheers == ["correct", "correct", "correct", "streak", "xp", "complete"], "the pairs have the wrong sounds: \(cheers)")
+    for s in Practice.sounds { need(Bundle.main.url(forResource: s, withExtension: "wav", subdirectory: "sounds").flatMap { NSSound(contentsOf: $0, byReference: false) } != nil, "the sound \(s) is missing") }
     let sent = read(g.body), all = results(g)
     need(g.finished && all[w[0].item_key] == "right" && all[w[2].item_key] == "wrong" && all[w[4].item_key] == nil && all.values.filter { $0 == "wrong" }.count == 1, "the word you misread should be wrong, and the last pair of a board should not count: \(all)")
     need(sent["limit_seconds"] is NSNull && sent["pairs"] as? Int == 6 && sent["misses"] as? Int == 1 && sent["hints"] as? Int == 1 && sent["active_seconds"] as? Int == 76 && sent["deck"] as? String == "due" && UUID(uuidString: sent["id"] as! String) == g.id, "the server would not take this game: \(sent)")
@@ -424,6 +513,7 @@ struct PracticeSign: View {
     let folder = URL.temporaryDirectory.appending(path: "practice-\(UUID())"), file = folder.appending(path: "practice.json"); defer { try? FileManager.default.removeItem(at: folder) }
     var log: [String] = [], down = false, ill = false, valid = "", token = 0, taken: [String] = []
     func pretend(_ p: Practice) {
+        p.kept.quiet = true   // a check makes no sound
         p.browse = { page in
             let q = URLComponents(url: page, resolvingAgainstBaseURL: false)!.queryItems!, get = { n in q.first { $0.name == n }?.value ?? "" }
             need(page.host() == "mcp.datahashira.com" && get("scope") == "practice" && get("redirect_uri") == Practice.back && get("code_challenge").count == 43 && get("client_id") == "me", "the browser gets the wrong page: \(page)")

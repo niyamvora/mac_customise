@@ -37,7 +37,7 @@ stills() {   # each painting on its own, named after its picture: for the widget
 widgets() { compile build/widgets-bin $shared/{desk,practice}.swift src/widgets.swift & pids+=($!) }
 bundle() {   # [key=text]…   makes the app from widgets-bin, build/paintings (each one on its own) and what the theme has put in its Resources, and lets it test itself
   local c=build/${app:t}/Contents name=${app:t:r} kv
-  rm -rf build/preview; mkdir -p $c/{MacOS,Resources} build/preview; cp build/widgets-bin $c/MacOS/$name; cp -R build/paintings $c/Resources/
+  rm -rf build/preview; mkdir -p $c/{MacOS,Resources} build/preview; cp build/widgets-bin $c/MacOS/$name; cp -R build/paintings $shared/sounds $c/Resources/
   plutil -create xml1 $c/Info.plist
   for kv in CFBundleIdentifier=$id Theme=$theme CFBundleName=$name CFBundleExecutable=$name CFBundlePackageType=APPL CFBundleShortVersionString=1.1 $@; do plutil -insert ${kv%%=*} -string ${kv#*=} $c/Info.plist; done
   plutil -insert LSUIElement -bool true $c/Info.plist
@@ -48,7 +48,7 @@ bundle() {   # [key=text]…   makes the app from widgets-bin, build/paintings (
 drawn() {   # is everything in build/ newer than what it is made from?
   [[ ! -e $shared/ready || ! -e build/.drawn || -n $sources ]] || return 0   # a downloaded app brings all of it, and the Mac it is on can't draw
   local f
-  for f in theme src/**/*(N.) vscode/**/*(N.) ../icons/look.swift(N) ../pic*/*(N.) $sources $shared/{icons,wallpaper,desk,practice}.swift(N) $shared/*.(txt|ttf)(N) $shared/glyphs/*(N); do [[ $f -ot build/.drawn ]] || return 1; done
+  for f in theme src/**/*(N.) vscode/**/*(N.) ../icons/look.swift(N) ../pic*/*(N.) $sources $shared/{icons,wallpaper,desk,practice}.swift(N) $shared/*.(txt|ttf)(N) $shared/{glyphs,sounds}/*(N); do [[ $f -ot build/.drawn ]] || return 1; done
 }
 draw() { echo "Drawing $title…"; mkdir -p build; touch build/.begun; build; mv build/.begun build/.drawn }   # what changes meanwhile counts as newer
 
