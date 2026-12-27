@@ -38,7 +38,7 @@ struct StationSign: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 14) {
-                Image(systemName: m.now.symbol).font(.system(size: 24, weight: .bold)).foregroundStyle(ink)
+                symbol(m.now.symbol).font(.system(size: 24, weight: .bold)).foregroundStyle(ink)
                     .frame(width: 54, height: 54).background(m.dark ? cream : yellow, in: Circle()).overlay(Circle().strokeBorder(ink, lineWidth: 3))
                 VStack(alignment: .leading, spacing: -4) {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -213,7 +213,7 @@ struct WeatherSign: View {
                     if let f {
                         HStack(spacing: 7) {
                             Text(degrees(f.current.temperature_2m)).font(.system(size: 34, weight: .heavy, design: .rounded).monospacedDigit())
-                            Image(systemName: f.look.symbol).font(.system(size: 17, weight: .bold))
+                            symbol(f.look.symbol).font(.system(size: 17, weight: .bold))
                         }
                         Text("\(f.look.text)  ↑\(degrees(f.daily.temperature_2m_max.first ?? 0)) ↓\(degrees(f.daily.temperature_2m_min.first ?? 0))").font(.system(size: 12, weight: .semibold, design: .rounded)).opacity(0.8).lineLimit(1).minimumScaleFactor(0.8)
                     } else {
@@ -292,7 +292,7 @@ struct BarberPole: View {
         func makeNSView(context: Context) -> Glass {
             let v = Glass(), l = CALayer(), all = ImageRenderer(content: Stripes()), down = CABasicAnimation(keyPath: "transform.translation.y")
             v.wantsLayer = true; v.clipsToBounds = true; v.layer!.addSublayer(l)
-            all.scale = 2; l.contents = all.cgImage; l.frame = CGRect(x: 0, y: 0, width: 20, height: 100)
+            all.scale = 6; l.contents = all.cgImage; l.frame = CGRect(x: 0, y: 0, width: 20, height: 100)
             down.toValue = -48; down.duration = 2; down.repeatCount = .infinity; down.preferredFrameRateRange = CAFrameRateRange(minimum: 8, maximum: 15, preferred: 12)
             l.add(down, forKey: nil); return v
         }
@@ -311,7 +311,7 @@ struct PlayingSign: View {
                     Text(artist).font(.system(size: 12, weight: .semibold, design: .rounded)).opacity(0.75)
                 }.lineLimit(1)
                 Spacer(minLength: 0)
-                Image(systemName: playing ? "pause.fill" : "play.fill").font(.system(size: 14, weight: .bold))
+                symbol(playing ? "pause.fill" : "play.fill").font(.system(size: 14, weight: .bold))
             }.padding(.horizontal, 16).frame(width: 264, height: 74).contentShape(Rectangle())
         }.buttonStyle(.plain).modifier(Board(m: m)).accessibilityLabel("\(playing ? "Pause" : "Play") \(title), \(artist)")
     }
@@ -437,7 +437,7 @@ struct VendingSign: View {
                     Text("Apps & folders").font(.system(size: 15, weight: .heavy, design: .rounded))
                     Text("自動販売機").font(.system(size: 11, weight: .semibold)).opacity(0.75)
                 }
-                Image(systemName: "chevron.right").font(.system(size: 13, weight: .black)).foregroundStyle(paper).frame(width: 26, height: 26).background(green, in: Circle()).overlay(Circle().strokeBorder(ink, lineWidth: 2))
+                symbol("chevron.right").font(.system(size: 13, weight: .black)).foregroundStyle(paper).frame(width: 26, height: 26).background(green, in: Circle()).overlay(Circle().strokeBorder(ink, lineWidth: 2))
             }.padding(.horizontal, 16).frame(height: 74).contentShape(Rectangle())
         }.buttonStyle(.plain).fixedSize().modifier(Board(m: m)).accessibilityLabel("Open apps and folders")
     }
@@ -567,7 +567,7 @@ struct Timetable: View {
     }
     private func wheel(_ text: String, _ step: Int, _ unit: String) -> some View {
         func arrow(_ d: Int) -> some View {
-            Button { turn(d * step) } label: { Image(systemName: d > 0 ? "chevron.up" : "chevron.down").font(.system(size: 9, weight: .black)).frame(width: 26, height: 17).contentShape(Rectangle()) }
+            Button { turn(d * step) } label: { symbol(d > 0 ? "chevron.up" : "chevron.down").font(.system(size: 9, weight: .black)).frame(width: 26, height: 17).contentShape(Rectangle()) }
                 .buttonStyle(.plain).buttonRepeatBehavior(.enabled).accessibilityLabel(d > 0 ? "Later, \(unit)" : "Earlier, \(unit)")
         }
         return VStack(spacing: 0) { arrow(1); Text(text).font(.system(size: 19, weight: .heavy, design: .rounded)).monospacedDigit().fixedSize(); arrow(-1) }
@@ -584,7 +584,7 @@ struct Timetable: View {
                         Text(clock(t).filter(\.isLetter)).font(.system(size: 9, weight: .heavy, design: .rounded)).fixedSize()   // AM or PM; empty on a 24-hour Mac
                     }
                     Button(action: toggle) {
-                        Image(systemName: alarm == nil ? "bell.slash.fill" : "bell.fill").font(.system(size: 12, weight: .bold)).foregroundStyle(alarm == nil ? m.text : ink).frame(width: 28, height: 28)
+                        symbol(alarm == nil ? "bell.slash.fill" : "bell.fill").font(.system(size: 12, weight: .bold)).foregroundStyle(alarm == nil ? m.text : ink).frame(width: 28, height: 28)
                             .background(alarm == nil ? .clear : yellow, in: Circle()).overlay(Circle().strokeBorder(alarm == nil ? m.text.opacity(0.5) : ink, lineWidth: 2)).contentShape(Circle())
                     }.buttonStyle(.plain).accessibilityLabel("Tram alarm").accessibilityValue(alarm == nil ? "Off" : "On, \(clock(t))")
                     VStack(alignment: .leading, spacing: 6) {
@@ -645,7 +645,7 @@ final class Hotspot: NSView {
 // MARK: windows
 let left = 96.0, gap = 14.0
 /// The widgets, and where they sit until you drag them somewhere else.
-let homes: [(name: String, label: String, at: (NSRect, NSSize) -> NSPoint)] = [
+let homes: Desk.Homes = [
     ("clock", "Clock", { s, z in NSPoint(x: s.minX + left, y: s.maxY - 20 - z.height) }),
     ("calendar", "Calendar", { s, z in NSPoint(x: s.minX + left + 372 + gap, y: s.maxY - 20 - z.height) }),
     ("tram", "Battery", { s, z in NSPoint(x: s.minX + left, y: s.maxY - 20 - 168 - gap - z.height) }),
@@ -653,17 +653,6 @@ let homes: [(name: String, label: String, at: (NSRect, NSSize) -> NSPoint)] = [
     ("vending", "Apps & Folders", { s, z in NSPoint(x: s.minX + left + 372 + gap + 212 + gap, y: s.maxY - 20 - z.height) }),
     ("timetable", "Tram Alarm", { s, z in NSPoint(x: s.minX + left + 372 + gap + 212 + gap, y: s.maxY - 20 - 74 - gap - z.height) }),
     ("playing", "Now Playing", { s, z in NSPoint(x: s.maxX - 48 - z.width, y: s.maxY - 20 - 90 - gap - z.height) })]
-final class ClickThroughHost<V: View>: NSHostingView<V> {
-    var rightClick: (() -> NSMenu)?
-    override func menu(for event: NSEvent) -> NSMenu? { rightClick?() ?? super.menu(for: event) }
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-}
-final class Item: NSMenuItem {
-    private let act: () -> Void
-    init(_ title: String, ticked: Bool = false, _ act: @escaping () -> Void) { self.act = act; super.init(title: title, action: #selector(run), keyEquivalent: ""); target = self; state = ticked ? .on : .off }
-    required init(coder: NSCoder) { fatalError() }
-    @objc private func run() { act() }
-}
 final class MachinePanel: NSPanel {
     override var canBecomeKey: Bool { true }
     override func cancelOperation(_ sender: Any?) { orderOut(nil) }   // Esc
@@ -695,46 +684,12 @@ final class Wallpaper: Backdrop {
     }
 }
 
-final class App: NSObject, NSApplicationDelegate {
-    var panels: [(name: String, label: String, panel: NSPanel, home: () -> NSPoint)] = [], hotspots: [(panel: NSPanel, art: NSRect)] = []
+final class App: Desk, NSApplicationDelegate {
+    var hotspots: [(panel: NSPanel, art: NSRect)] = []
     let sky = Sky(), wallpaper = Wallpaper(), weather = Weather(), music = NowPlaying(), power = Power(), stock = loadStock(Bundle.main.resourceURL!)
     lazy var tram = Tram(on: wallpaper)
     var machine: MachinePanel?
-    var screen: NSScreen { NSScreen.screens.first ?? NSScreen.main! }
-
-    @discardableResult func add<V: View>(_ name: String, _ view: V) -> NSPanel {
-        let host = ClickThroughHost(rootView: view), (_, label, at) = homes.first { $0.name == name }!
-        host.rightClick = { [unowned self] in menu(on: name) }
-        let size = host.fittingSize, p = desktopPanel(name, host, size)
-        let home = { [unowned self] in at(screen.visibleFrame, size) }
-        p.isMovableByWindowBackground = true
-        settle(p, name, home: home())
-        panels.append((name, label, p, home))
-        return p
-    }
-    func reset() { for w in panels { w.panel.setFrameOrigin(w.home()) } }
-
-    // MARK: which widgets show
-    var hidden: Set<String> {
-        get { Set(UserDefaults.standard.stringArray(forKey: "hidden") ?? []) }
-        set { UserDefaults.standard.set(newValue.sorted(), forKey: "hidden"); refresh() }
-    }
-    func refresh() {
-        for w in panels {
-            let on = !hidden.contains(w.name) && (w.name != "playing" || !music.app.isEmpty)
-            if on != w.panel.isVisible { if on { w.panel.orderFront(nil) } else { w.panel.orderOut(nil) } }
-        }
-    }
-    /// The right-click menu: hide this one, or tick any of them on and off. It is also on the bare wallpaper and in the painting, so that hidden widgets can always come back.
-    func menu(on name: String? = nil) -> NSMenu {
-        let m = NSMenu()
-        if let w = panels.first(where: { $0.name == name }) { m.addItem(Item("Hide \(w.label)") { [unowned self] in hidden.insert(w.name) }); m.addItem(.separator()) }
-        for w in panels { m.addItem(Item(w.label, ticked: !hidden.contains(w.name)) { [unowned self] in hidden.formSymmetricDifference([w.name]) }) }
-        m.addItem(.separator())
-        if hidden.isEmpty { m.addItem(Item("Hide All") { [unowned self] in hidden = Set(panels.map(\.name)) }) } else { m.addItem(Item("Show All") { [unowned self] in hidden = [] }) }
-        m.addItem(Item("Reset Positions") { [unowned self] in reset() })
-        return m
-    }
+    override func ready(_ name: String) -> Bool { name != "playing" || !music.app.isEmpty }
 
     /// `art` is in points on the 1512x982 painting, from its top left. The painting fills the screen, centred, like macOS draws it.
     @discardableResult func hotspot(_ label: String, _ art: NSRect, hidden: Bool = false, _ action: @escaping () -> Void) -> NSPanel {
@@ -774,7 +729,7 @@ final class App: NSObject, NSApplicationDelegate {
         struct LiveTimetable: View { @ObservedObject var t: Tram; let sky: Sky; var body: some View { Live(sky: sky, every: t.alarm == nil ? 60 : 10) { Timetable(m: $0, place: t.place, alarm: t.alarm, dial: t.dial, call: t.call, turn: t.turn, toggle: t.toggle, dismiss: t.dismiss) } } }
         let table = add("timetable", LiveTimetable(t: tram, sky: sky)), sign = add("playing", LivePlaying(p: music, sky: sky))
         music.changed = { [unowned self] in refresh() }
-        NotificationCenter.default.addObserver(forName: NSWindow.didChangeOcclusionStateNotification, object: sign, queue: .main) { [unowned self] _ in music.visible = sign.occlusionState.contains(.visible) }
+        NotificationCenter.default.addObserver(forName: NSWindow.didChangeOcclusionStateNotification, object: sign.panel, queue: .main) { [unowned self] _ in music.visible = sign.panel.occlusionState.contains(.visible) }
         refresh(); weather.start(); music.start()
 
         wallpaper.rightClick = { [unowned self] in menu() }
@@ -789,11 +744,11 @@ final class App: NSObject, NSApplicationDelegate {
         }
         let stop = hotspot("Let it go", NSRect(x: 157, y: 415, width: 480, height: 330), hidden: true) { [unowned self] in tram.dismiss() }
         // While it rings, a copy of the sign comes up in the same place above your windows, full-screen ones too, so you can always stop it.
-        let alert = desktopPanel("alarm", ClickThroughHost(rootView: LiveTimetable(t: tram, sky: sky)), table.frame.size)
+        let alert = desktopPanel("alarm", ClickThroughHost(rootView: Zoomed(zoom: table.zoom, view: LiveTimetable(t: tram, sky: sky))), table.panel.frame.size)
         alert.level = .floating; alert.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         tram.evening = { [unowned self] in painted() && Moment(Date(), look: sky.look).look.name == "Evening" }
         tram.moved = { p in
-            if p == .coming { alert.setFrameOrigin(table.frame.origin); alert.orderFront(nil) } else if p != .here { alert.orderOut(nil) }
+            if p == .coming { alert.scale = table.k; alert.setFrame(table.panel.frame, display: true); alert.orderFront(nil) } else if p != .here { alert.orderOut(nil) }
             if p == .here { stop.orderFront(nil) } else { stop.orderOut(nil) }
         }
         // ponytail: main screen only, like the hotspots; add one per NSScreen if an external display needs it

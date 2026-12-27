@@ -31,7 +31,7 @@ The first time app icons change, it asks for your password, because App Store, M
 | VS Code file icons | What they look like: `../icons/files.py`. Which file gets which one: `../../../shared/vscode/fileicons.py`. Run that with `kamakura` before `build` |
 
 After `build`, run `theme on` with your desktop in front: macOS only changes the wallpaper of the screen you are on. App updates bring the original icon back; run `theme on apps` again.
-Drag widgets anywhere. Right-click one to hide it, to bring hidden ones back, or to reset their positions. The Themes app can hide them too. They live on your first desktop only: on every screen, they would jump each time you come back from a full-screen app.
+Drag widgets anywhere, and pull one by a side or a corner to make it bigger or smaller. Right-click one to hide it, to bring hidden ones back, or to reset their places and sizes. The Themes app can hide them too. They live on your first desktop only: on every screen, they would jump each time you come back from a full-screen app.
 
 Weather comes from open-meteo.com, which is sent a position rounded to about 11 km and nothing else about you.
 

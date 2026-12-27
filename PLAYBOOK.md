@@ -162,7 +162,7 @@ Then run `python3 ../../shared/vscode/eyes.py harbor`. It scores the VS Code col
 | Part of the painting the Mac shows | `part` at the top of `macbook/theme` |
 | Clickable objects in the painting | The two `hotspot(…)` lines in `macbook/src/widgets.swift`. Across: (painting pixel − 150) × 0.65. Down: painting pixel × 0.65 |
 | Widget drawings | `StationSign`, `BatteryTram`, `MonthCard`, `WeatherSign`, `BarberPole`, `Machine` in `macbook/src/widgets.swift`; `Clock`, `Tram`, `Month`, `Weather` in `android/src/Widget.java` |
-| Where widgets sit on the Mac | `applicationDidFinishLaunching` in `macbook/src/widgets.swift` |
+| Where widgets sit on the Mac | `homes` in `macbook/src/widgets.swift` |
 | What icons look like | `appIcon`, `folderIcon` and `canIcon` in `icons/look.swift`; `shared/folders.txt` picks a design for each folder |
 | Japanese words on the signs | `phases` and 自動販売機 in `widgets.swift`, `KANJI` in `Widget.java` |
 
@@ -329,6 +329,7 @@ Follow them for every theme unless you say otherwise.
 - Icons go on the main folders and on the folders on your Desktop. Folders inside them stay plain for now, unless `shared/folders.txt` lists them.
 - The Dock stays visible. The launcher opens from a sign on the desktop, not a keyboard shortcut.
 - Nothing may use battery or slow the Mac down. A widget doesn't look every few seconds whether something has changed: macOS tells it. What moves for long is a Core Animation layer, never a drawing that is made again for each step. A widget that is always there is made of shapes, not of a `Canvas`: that one is drawn again every minute, and macOS then tidies up after it once a second for half a minute. With all widgets on, `top -l 2 -s 180 -pid $(pgrep -x Tanaka) -stats cpu,idlew,power,mem,time` shows less than 0.1 seconds more TIME in its second line, and hardly any more wake-ups (IDLEW).
+- Every widget can be pulled bigger, up to three times, and stays sharp. So one of Apple's symbols in it is `symbol("bell.fill")` and not an `Image`, which would get blurred.
 - Your password is asked once, for `shared/helper.swift`, and never again. So nothing else may need `sudo`.
 - One place in four lights changes with a slow fade: no ring, no slide. Four different scenes change at once.
 - You change the phone wallpapers yourself.

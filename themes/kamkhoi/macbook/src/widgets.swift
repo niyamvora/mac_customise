@@ -48,12 +48,13 @@ struct WindowSign: View {
     }
 }
 
-let home = { (area: NSRect, size: NSSize) in NSPoint(x: area.minX + 48, y: area.maxY - 24 - size.height) }
+/// The widgets, and where they sit until you drag them somewhere else.
+let homes: Desk.Homes = [("sign", "Painting switch", { s, z in NSPoint(x: s.minX + 48, y: s.maxY - 24 - z.height) })]
 /// All of the sign is one button, and it can be dragged to another place.
-final class SignHost<V: View>: NSHostingView<V> {
+final class SignHost<V: View>: ClickThroughHost<V> {
     var click: () -> Void = {}
     private var grip = NSPoint.zero, dragged = false
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override var mouseDownCanMoveWindow: Bool { false }   // it moves the window itself, to tell a drag from a click
     override func mouseDown(with e: NSEvent) { grip = e.locationInWindow; dragged = false }
     override func mouseDragged(with e: NSEvent) {
         let x = e.locationInWindow.x - grip.x, y = e.locationInWindow.y - grip.y
@@ -63,20 +64,17 @@ final class SignHost<V: View>: NSHostingView<V> {
     override func mouseUp(with e: NSEvent) { if !dragged { click() } }
 }
 
-final class App: NSObject, NSApplicationDelegate {
-    let sky = Sky(), wallpaper = Backdrop()
-    var panels: [NSPanel] = []
+final class App: Desk, NSApplicationDelegate {
     // ponytail: main screen only; one sign and one backdrop for every NSScreen if an external display needs them
-    var screen: NSScreen { NSScreen.screens.first ?? NSScreen.main! }
+    let sky = Sky(), wallpaper = Backdrop()
+    var over: NSPanel?
     func applicationDidFinishLaunching(_ n: Notification) {
-        let host = SignHost(rootView: Live(sky: sky) { [sky] in WindowSign(m: $0, flip: sky.flip) }), size = host.fittingSize
-        host.click = sky.flip
-        let sign = desktopPanel("sign", host, size), over = desktopPanel("wallpaper", wallpaper, screen.frame.size)
-        settle(sign, "sign", home: home(screen.visibleFrame, size))
+        add("sign", Live(sky: sky) { [sky] in WindowSign(m: $0, flip: sky.flip) }, in: { [sky] in let h = SignHost(rootView: $0); h.click = sky.flip; return h })
+        let over = desktopPanel("wallpaper", wallpaper, screen.frame.size); self.over = over
         over.level = NSWindow.Level(Int(CGWindowLevelForKey(.desktopIconWindow)) - 1); over.ignoresMouseEvents = true   // under Finder's icons, and the clicks are Finder's too
         let fit = { [unowned self] in over.setFrame(screen.frame, display: true) }; fit()
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { _ in fit() }
-        panels = [over, sign]; panels.forEach { $0.orderFront(nil) }
+        over.orderFront(nil); refresh()
         sky.paint = wallpaper.show; sky.start()
     }
 }
@@ -94,7 +92,7 @@ final class App: NSObject, NSApplicationDelegate {
     let noon = Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 26, hour: 14, minute: 5))!
     for p in phases { png(WindowSign(m: Moment(noon, look: p), flip: {}), "\(dir)/\(p.painting)-sign.png") }
     png(WindowSign(m: Moment(noon, yours: true), flip: {}), "\(dir)/yours-sign.png")
-    list([("sign", "Painting switch", home)], dir)
+    list(homes, dir)
     print("check passed")
 }
 

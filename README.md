@@ -60,7 +60,8 @@ It lists what is on and asks what should go: app icons, folder icons, wallpaper,
 
 Good to know:
 
-- Kamkhoi's sign hangs at the top left of the desktop. Click it for the next painting, and after the last one for your own pictures. The one you pick stays until the next change on the clock, and then the wallpaper follows the day again. Drag the sign wherever you like it.
+- Kamkhoi's sign hangs at the top left of the desktop. Click it for the next painting, and after the last one for your own pictures. The one you pick stays until the next change on the clock, and then the wallpaper follows the day again.
+- Drag a widget wherever you like it. To make it bigger or smaller, move the pointer to one of its sides or corners until it lights up, and pull. Right-click a widget to hide it, or to give all of them their places and sizes back.
 - This repo is private, so for now the download and the line for Terminal only work for GitHub accounts with access to it.
 - If you build it yourself on a new Mac, macOS first offers to install its command line tools. Accept, wait until they are there, and paste the line again.
 - macOS only changes the wallpaper of the desktop in front. If you use several (Spaces), go to each one, open Wallpaper in the Themes app and press "Put it on again". Widgets show on one desktop only.
