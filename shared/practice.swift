@@ -18,7 +18,7 @@ struct Word: Codable, Equatable {
         return plain(written) == plain(other.written) || !senses(self).isDisjoint(with: senses(other))
     }
 }
-/// `rounds` is one set of its words, dealt into boards of up to five. `next_at` says when a deck with nothing to play has its next word, in milliseconds.
+/// `rounds` is all of its words, dealt into boards of up to five. `next_at` says when a deck with nothing to play has its next word, in milliseconds.
 struct WordDeck: Decodable { let key, label: String, count: Int, next_at: Double?, rounds: [[Word]] }
 struct Dealt: Decodable {
     struct Language: Decodable { let code, name: String }
@@ -27,6 +27,7 @@ struct Dealt: Decodable {
 /// What a game has changed.
 struct Saved: Decodable {
     let words_added: Int, moved_up, moved_down, resting, no_longer_weak, today_seconds: Int?
+    var best_before: Int? = nil   // the most pairs you had matched in this deck in as many minutes
     var text: String {
         if words_added > 0 { return "Added to your deck, ready in 10 minutes" }
         let all = [(moved_up, "moved up"), (moved_down, "moved down"), (resting, "still resting"), (no_longer_weak, "no longer weak")].filter { $0.0 ?? 0 > 0 }.prefix(3).map { "\($0.0!) \($0.1)" }
@@ -37,33 +38,41 @@ struct Saved: Decodable {
 // MARK: a game
 /// Its rules are those of the Play page: what happens first to a word counts, a wrong pair counts against the word you misread, and the last pair of a board says nothing because it matches itself.
 /// Time counts from tap to tap, a minute at most, so a board that is left open is not practice.
+/// Without a limit a game goes on until you have matched every word of the deck, or end it yourself. In a number of minutes it goes round the deck again.
 struct Game {
     enum Side: String { case meaning, written }
     enum Tap { case held, pair, wrong, nothing }
     /// guide = the new word that is just coming in, shown together with its meaning.
     struct Stage { let words: [Word]; var guide: Word? }
-    let id = UUID(), deck: WordDeck, language: String
-    private(set) var stages: [Stage], stage = 0, meanings: [Word] = [], writtens: [Word] = [], matched: [String] = [], held: (side: Side, word: Word)?
-    private(set) var pairs = 0, row = 0, misses = 0, hints = 0, seconds = 0.0, first: [String: String] = [:], missed: [Word] = []   // row = pairs without a miss or a hint in between
-    private var touched: Date, queue: [Word] = [], found: Set<String> = []   // the words of the set that are still to come, and those that you have matched
+    let id = UUID(), deck: WordDeck, language: String, time: ClosedRange<Date>?   // nil = no limit
+    private(set) var stages: [Stage], stage = 0, group = 0, board = 0, meanings: [Word] = [], writtens: [Word] = [], matched: [String] = [], held: (side: Side, word: Word)?
+    private(set) var pairs = 0, row = 0, misses = 0, hints = 0, seconds = 0.0, first: [String: String] = [:], missed: [Word] = [], late = false   // row = pairs without a miss or a hint in between; late = the time is up
+    private let words, spare: [Word]   // every word of the deck once, and all your words
+    private var touched: Date, queue: [Word], left: Set<String>   // the words that are still to come, and those of the deck that you have not matched yet
 
-    /// New words come in one after the other, and then the group is matched twice more. In the other decks the first board is played, and the rest of the set waits for places on it.
-    init(_ deck: WordDeck, _ language: String, at now: Date = Date()) {
-        self.deck = deck; self.language = language; touched = now
-        let group = deck.rounds.first ?? []
-        stages = deck.key == "learn" ? group.indices.map { Stage(words: Array(group[...$0]), guide: group[$0]) } + [Stage(words: group), Stage(words: group)] : [Stage(words: group)]
-        if !learning { for w in deck.rounds.dropFirst().joined() where !(group + queue).contains(w) { queue.append(w) } }   // the server fills a short board up with words that are in the set already
+    init(_ deck: WordDeck, _ language: String, minutes: Int = 0, spare: [Word] = [], at now: Date = Date()) {
+        self.deck = deck; self.language = language; self.spare = spare; touched = now; time = minutes == 0 ? nil : now...now + Double(minutes * 60)
+        var keys: Set<String> = []; words = deck.rounds.joined().filter { keys.insert($0.item_key).inserted }; left = keys   // the server fills a short board up with words that come again
+        let board = deck.rounds.first ?? []
+        stages = deck.key == "learn" ? Game.steps(board) : [Stage(words: board)]; queue = deck.key == "learn" ? [] : Array(words.dropFirst(board.count))
         lay()
     }
+    /// New words come in one after the other, and then the group is matched twice more.
+    private static func steps(_ group: [Word]) -> [Stage] { group.indices.map { Stage(words: Array(group[...$0]), guide: group[$0]) } + [Stage(words: group), Stage(words: group)] }
     var learning: Bool { deck.key == "learn" }
     var guide: Word? { stages[stage].guide }
     var cleared: Bool { matched.count == meanings.count }
-    var finished: Bool { cleared && stage == stages.count - 1 && queue.isEmpty }
-    var progress: Double { learning ? (Double(stage) + Double(matched.count) / Double(max(1, meanings.count))) / Double(stages.count) : Double(found.count) / Double(max(1, Set(deck.rounds.joined().map(\.item_key)).count)) }
-    /// What the result shows: the words you have just learned, or those to look at again.
-    var listed: [Word] { learning ? (finished ? deck.rounds[0] : []) : missed }
+    private var through: Bool { cleared && stage == stages.count - 1 }
+    var finished: Bool { through && (learning ? late || group == deck.rounds.count - 1 : time == nil && queue.isEmpty) }
+    /// Through the group of new words that is on, or through the whole deck.
+    var progress: Double {
+        func part(_ n: Int, _ all: Int) -> Double { Double(n) / Double(max(1, all)) }
+        return learning ? (Double(stage) + part(matched.count, meanings.count)) / Double(stages.count) : part(words.count - left.count, words.count)
+    }
+    /// What the result shows: the words you have just learned, which are those of every group you got through, or the ones to look at again.
+    var listed: [Word] { learning ? Array(deck.rounds.prefix(group + (through ? 1 : 0)).joined()) : missed }
 
-    private mutating func lay() { meanings = stages[stage].words.shuffled(); writtens = stages[stage].words.shuffled(); matched = []; held = nil }
+    private mutating func lay() { board += 1; meanings = stages[stage].words.shuffled(); writtens = stages[stage].words.shuffled(); matched = []; held = nil }
     private mutating func touch(_ now: Date) { seconds += min(60, max(0, now.timeIntervalSince(touched))); touched = now }
     private mutating func note(_ w: Word, _ result: String) { if guide == nil, first[w.item_key] == nil { first[w.item_key] = result } }
     private mutating func miss(_ w: Word) { if !missed.contains(w) { missed.append(w) } }
@@ -74,7 +83,7 @@ struct Game {
         held = nil
         guard other.word == word else { misses += 1; row = 0; miss(other.word); miss(word); note(side == .written ? word : other.word, "wrong"); return .wrong }
         if meanings.count - matched.count > 1 { note(word, "right") }
-        pairs += 1; row += 1; matched.append(word.item_key); found.insert(word.item_key); return .pair
+        pairs += 1; row += 1; matched.append(word.item_key); left.remove(word.item_key); return .pair
     }
     /// The sound for the pair you have just made: the end of the game, every fifth pair, every third in a row, or any other.
     var cheer: String { finished ? "complete" : pairs % 5 == 0 ? "xp" : row % 3 == 0 ? "streak" : "correct" }
@@ -83,33 +92,38 @@ struct Game {
         guard let w = held?.word ?? meanings.first(where: { !matched.contains($0.item_key) }) else { return nil }
         touch(now); hints += 1; row = 0; miss(w); note(w, "hint"); return w
     }
-    /// The next words that can stand beside `open`, and then some of `more` if they are too few.
-    private mutating func deal(_ n: Int, beside open: [Word], or more: [Word] = []) -> [Word] {
+    /// The next words that can stand beside `open`. If they are too few, words of the deck and then your other words fill up a new board, and always a game against the clock.
+    private mutating func deal(_ n: Int, beside open: [Word], fill: Bool) -> [Word] {
+        func away(_ all: [Word]) -> [Word] { all.filter { !meanings.contains($0) }.shuffled() }
+        if time != nil, queue.isEmpty { queue = away(words) }
         var new: [Word] = []
-        for w in queue + more where new.count < n && !(open + new).contains(where: w.clashes) { new.append(w) }
+        for w in queue + (fill || time != nil ? away(words) + away(spare) : []) where new.count < n && !(open + new).contains(where: w.clashes) { new.append(w) }
         queue.removeAll(where: new.contains); return new
     }
     /// The words keep coming: once two pairs are found, the next words take their places, and the open ones stay where they are. New words that you learn come in steps instead.
     mutating func refill() {
         guard !learning, matched.count > 1, !cleared else { return }
-        let new = deal(matched.count, beside: meanings.filter { !matched.contains($0.item_key) }), gone = matched.prefix(new.count)
+        let new = deal(matched.count, beside: meanings.filter { !matched.contains($0.item_key) }, fill: false), gone = matched.prefix(new.count)
         func swap(_ side: [Word]) -> [Word] { var left = new.shuffled(); return side.map { gone.contains($0.item_key) ? left.removeLast() : $0 } }
         meanings = swap(meanings); writtens = swap(writtens); matched.removeFirst(new.count)
     }
-    /// A new board, when this one is empty: you were faster than the next words, or the ones that wait could not stand beside the last ones.
+    /// A new board, when this one is empty: the next step or the next group of new words. In the other decks you were faster than the next words, or the ones that wait could not stand beside the last ones.
     mutating func next() {
         guard cleared, !finished else { return }
-        if stage == stages.count - 1 { stages.append(Stage(words: deal(5, beside: [], or: deck.rounds.joined().shuffled()))) }
-        stage += 1; lay()
+        if !through { stage += 1 } else if learning { group += 1; stage = 0; stages = Game.steps(deck.rounds[group]) } else { meanings = []; stages = [Stage(words: deal(5, beside: [], fill: true))] }
+        lay()
     }
+    /// The new words that you are on are still learned to the end.
+    mutating func timeUp() { late = true; if let time, !learning { seconds = time.upperBound.timeIntervalSince(time.lowerBound) } }
 
     /// What the server gets. A game that was only looked at isn't sent.
     var body: Data? {
         guard pairs + misses > 0 else { return nil }
         let words = learning ? [] : first.map { ["item_key": $0.key, "result": $0.value] }
-        let new = learning && finished ? deck.rounds[0].map { ["written_form": $0.written, "meaning": $0.meaning, "result": first[$0.item_key] ?? "right"] } : []
-        return try? JSONSerialization.data(withJSONObject: ["id": id.uuidString.lowercased(), "language_code": language, "game": "word_match", "deck": deck.key, "limit_seconds": NSNull(),
-                                                            "active_seconds": Int(min(seconds.rounded(), 21600)), "pairs": pairs, "misses": misses, "hints": hints, "words": words, "new_words": new] as [String: Any])
+        let new = learning ? listed.map { ["written_form": $0.written, "meaning": $0.meaning, "result": first[$0.item_key] ?? "right"] } : []
+        let limit = learning ? nil : time.map { Int($0.upperBound.timeIntervalSince($0.lowerBound)) }   // with one, the server counts a right answer and no wrong one, and keeps your best
+        return try? JSONSerialization.data(withJSONObject: ["id": id.uuidString.lowercased(), "language_code": language, "game": "word_match", "deck": deck.key, "limit_seconds": limit ?? NSNull(),
+                                                            "active_seconds": Int(min(seconds, 21600)), "pairs": pairs, "misses": misses, "hints": hints, "words": words, "new_words": new] as [String: Any])
     }
 }
 /// What to say for a word: "[place] + không?" is said as "không?".
@@ -118,7 +132,8 @@ func spoken(_ s: String) -> String { s.replacingOccurrences(of: #"\[[^\]]*\]|[+�
 // MARK: the account, the decks and the game that is on
 final class Practice: NSObject, ObservableObject, ASWebAuthenticationPresentationContextProviding {
     /// What stays on this Mac, in one file that only you can read. The apps are not signed by Apple, so with the Keychain macOS would ask for your password after every update.
-    struct Kept: Codable { var client = "", refresh = "", language: String?, quiet = false, games: [Unsent] = [] }
+    /// What was added later is optional: a file from before has to be read too, or you would be signed out.
+    struct Kept: Codable { var client = "", refresh = "", language: String?, quiet = false, games: [Unsent] = [], minutes: Int? }
     struct Unsent: Codable { let id: UUID, body: Data }
     enum Trouble: Error { case signedOut, refused }
 
@@ -138,7 +153,7 @@ final class Practice: NSObject, ObservableObject, ASWebAuthenticationPresentatio
     private var session: ASWebAuthenticationSession?
     private lazy var quit = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
     private lazy var voice = AVSpeechSynthesizer()
-    static let sounds = ["tap", "select", "correct", "wrong", "xp", "streak", "complete"]   // shared/sounds, the ones of the Play page
+    static let sounds = ["tap", "select", "correct", "wrong", "xp", "streak", "complete", "goal"]   // shared/sounds, the ones of the Play page
     private var players: [String: NSSound] = [:]
     private weak var widget: Widget?
     // the check puts a pretend server and a pretend browser in here
@@ -196,7 +211,7 @@ final class Practice: NSObject, ObservableObject, ASWebAuthenticationPresentatio
                 for g in kept.games {
                     let (d, status) = try await served("practice/games", g.body)
                     guard [200, 400, 413, 422].contains(status) else { continue }   // the last three mean never. After anything else it waits for the next time, and doesn't hold up the decks
-                    if end?.game.id == g.id { end?.saved = try? JSONDecoder().decode(Saved.self, from: d) }
+                    if end?.game.id == g.id { end?.saved = try? JSONDecoder().decode(Saved.self, from: d); if best { play("goal") } }
                     kept.games.removeAll { $0.id == g.id }; keep()
                 }
                 let (d, status) = try await served("practice" + (kept.language.map { "?" + form(["lang": $0]) } ?? ""))
@@ -259,8 +274,18 @@ final class Practice: NSObject, ObservableObject, ASWebAuthenticationPresentatio
     // MARK: playing
     func start(_ deck: WordDeck) {
         guard let dealt, let first = deck.rounds.first, !first.isEmpty else { return }
-        play("tap"); end = nil; lit = nil; game = Game(deck, dealt.language.code); guide()
+        let g = Game(deck, dealt.language.code, minutes: kept.minutes ?? 0, spare: dealt.decks.first { $0.key == "all" }.map { Array($0.rounds.joined()) } ?? [])
+        play("tap"); end = nil; lit = nil; game = g; guide()
+        if let t = g.time { DispatchQueue.main.asyncAfter(wallDeadline: .now() + t.upperBound.timeIntervalSinceNow) { [weak self] in self?.timeUp(g.id) } }
     }
+    /// How long the next games are, in minutes. 0 = no limit.
+    func limit(_ minutes: Int) { kept.minutes = minutes; keep() }
+    func timeUp(_ id: UUID) {
+        guard game?.id == id else { return }
+        game!.timeUp(); if !game!.learning { play("complete"); withAnimation(.easeOut(duration: 0.34)) { stop() } }
+    }
+    /// Were these the most pairs that you have matched in this time?
+    var best: Bool { end.map { !$0.game.learning && $0.game.time != nil && $0.saved != nil && $0.game.pairs > $0.saved!.best_before ?? 0 } ?? false }
     /// The deck that was just played, dealt anew. nil = nothing in it for now, or it isn't here yet.
     var next: WordDeck? { busy ? nil : dealt?.decks.first { $0.key == end?.game.deck.key && !$0.rounds.isEmpty } }
     func tap(_ side: Game.Side, _ word: Word) {
@@ -299,7 +324,7 @@ final class Practice: NSObject, ObservableObject, ASWebAuthenticationPresentatio
     /// `was` = the game right after a pair. If that didn't empty the board, this is only the time for new words, also when you have emptied it since.
     private func goOn(from was: Game) {
         guard game?.id == was.id else { return }
-        withAnimation(.easeOut(duration: 0.34)) { if !was.cleared { game!.refill() } else if was.finished { stop() } else { game!.next() } }
+        withAnimation(.easeOut(duration: 0.34)) { if !was.cleared { game!.refill() } else if game!.finished { stop() } else { game!.next() } }
         if was.cleared { guide() }
     }
     private func guide() {
@@ -385,9 +410,15 @@ struct PracticeSign: View {
     @ViewBuilder private var band: some View {
         if let g = p.game {
             icon("xmark", "End this game", p.stop)
-            Capsule().fill(paper.opacity(0.35)).frame(height: 8).overlay { GeometryReader { r in Capsule().fill(yellow).frame(width: max(8, r.size.width * g.progress)) } }
-                .animation(still ? nil : .easeOut(duration: 0.6), value: g.progress)
-                .accessibilityElement().accessibilityLabel("Done").accessibilityValue("\(Int(g.progress * 100)) percent")
+            if g.time == nil || g.learning {
+                Capsule().fill(paper.opacity(0.35)).frame(height: 8).overlay { GeometryReader { r in Capsule().fill(yellow).frame(width: max(8, r.size.width * g.progress)) } }
+                    .animation(still ? nil : .easeOut(duration: 0.6), value: g.progress)
+                    .accessibilityElement().accessibilityLabel("Done").accessibilityValue("\(Int(g.progress * 100)) percent")
+            } else { Spacer(minLength: 0) }
+            if let t = g.time {   // it goes by itself, a step a second
+                Group { if g.late { Text("Last ones").font(font(11)) } else { Text(timerInterval: t, countsDown: true).monospacedDigit() } }.multilineTextAlignment(.center).lineLimit(1).frame(width: g.late ? 56 : 44)
+                if !g.learning { Spacer(minLength: 0) }
+            }
             icon(p.kept.quiet ? "speaker.slash.fill" : "speaker.wave.2.fill", p.kept.quiet ? "Sounds on" : "Sounds off", p.hush)
         } else {
             Text(p.signedIn ? p.end?.game.deck.label ?? "Practice" : "Practice"); Spacer(minLength: 0)
@@ -407,6 +438,15 @@ struct PracticeSign: View {
     @ViewBuilder private var decks: some View {
         if let d = p.dealt {
             VStack(spacing: 5) {
+                HStack(spacing: 5) {
+                    ForEach([0, 1, 3, 5], id: \.self) { minutes in   // those of the Play page
+                        let on = p.kept.minutes ?? 0 == minutes
+                        Button { p.limit(minutes) } label: {
+                            Text(minutes == 0 ? "No limit" : "\(minutes) min").font(font(11)).foregroundStyle(on ? paper : look.text).frame(maxWidth: .infinity).frame(height: 23)
+                                .background(on ? look.accent : .clear, in: Capsule()).overlay(Capsule().strokeBorder(on ? ink : look.text.opacity(0.5), lineWidth: 1.5)).contentShape(Capsule())
+                        }.buttonStyle(.plain).accessibilityLabel(minutes == 0 ? "Play without a limit" : "Play for \(minutes) min").accessibilityAddTraits(on ? .isSelected : [])
+                    }
+                }
                 ForEach(d.decks, id: \.key) { deck in
                     let open = deck.rounds.first?.isEmpty == false
                     Button { p.start(deck) } label: {
@@ -435,11 +475,11 @@ struct PracticeSign: View {
                     VStack(spacing: 5) {
                         ForEach(side == .meaning ? g.meanings : g.writtens, id: \.item_key) { tile(g, side, $0).transition(comes(from: 0)) }
                         ForEach(g.meanings.count..<max(5, g.meanings.count), id: \.self) { i in   // every tile keeps its height, and the new words still to come have their places
-                            RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(look.text.opacity(g.learning && i < g.deck.rounds[0].count ? 0.3 : 0), style: StrokeStyle(lineWidth: 1.5, dash: [4, 4]))
+                            RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(look.text.opacity(g.learning && i < g.stages.last!.words.count ? 0.3 : 0), style: StrokeStyle(lineWidth: 1.5, dash: [4, 4]))
                         }
                     }
                 }
-            }.id(g.stage).transition(comes(from: 0))   // new tiles for a new board, or the old ones would move back
+            }.id(g.board).transition(comes(from: 0))   // new tiles for a new board, or the old ones would move back
             ZStack {
                 HStack(spacing: 0) {
                     HStack(spacing: 3) { symbol("star.fill").font(.system(size: 10, weight: .black)).foregroundStyle(yellow); Text("\(g.pairs)").font(font(13).monospacedDigit()) }
@@ -487,11 +527,12 @@ struct PracticeSign: View {
     }
     private func result(_ g: Game, _ saved: Saved?) -> some View {
         VStack(spacing: 5) {
-            Text(g.learning && g.finished ? "You learned \(g.listed.count) new \(g.listed.count == 1 ? "word" : "words")" : g.finished ? "Every word matched" : "You matched \(g.pairs) \(g.pairs == 1 ? "pair" : "pairs")").font(font(16))
+            let pairs = "\(g.pairs) \(g.pairs == 1 ? "pair" : "pairs")"
+            Text(g.learning && !g.listed.isEmpty ? "You learned \(g.listed.count) new \(g.listed.count == 1 ? "word" : "words")" : p.best ? "New best: \(pairs)" : g.finished ? "Every word matched" : "You matched \(pairs)").font(font(16))
             small(saved?.text ?? (p.busy ? "Saving…" : p.note.isEmpty ? "This one was not taken" : p.note))
             VStack(spacing: 0) {
                 if !g.learning, !g.listed.isEmpty { Text("Look at these again").font(font(11.5)).padding(.vertical, 3) }
-                ForEach(g.listed.prefix(g.learning ? 5 : 4), id: \.item_key) { w in
+                ForEach(g.listed.suffix(g.learning ? 5 : 4), id: \.item_key) { w in   // the latest ones
                     Button { p.say(w) } label: {
                         HStack(spacing: 8) { Text(w.written).font(font(11.5, .bold)); Spacer(minLength: 0); Text(w.meaning).font(font(11, .semibold)).opacity(0.8) }.lineLimit(1).frame(height: 17).contentShape(Rectangle())
                     }.buttonStyle(.plain).accessibilityLabel("Hear \(w.written): \(w.meaning)")
@@ -550,8 +591,22 @@ struct PracticeSign: View {
     need(l.stages.map(\.words.count) == [1, 2, 3, 3, 3] && l.guide == w[0], "new words should come in one by one, and then twice all together")
     _ = l.tap(.meaning, w[0]); _ = l.tap(.written, w[0]); l.next(); _ = l.tap(.meaning, w[0]); _ = l.tap(.written, w[1])   // wrong, but while a word is being shown nothing counts
     need((read(l.body)["new_words"] as? [Any])?.isEmpty == true, "words that you have not finished learning should not be added")
-    while !l.finished { for x in l.meanings { _ = l.tap(.meaning, x); _ = l.tap(.written, x) }; l.next() }
-    need((read(l.body)["new_words"] as? [[String: String]])?.map { $0["written_form"]! + $0["result"]! } == ["w1right", "w2right", "w3right"] && results(l).isEmpty, "the words you have learned should be added: \(read(l.body))")
+    func learned(_ g: Game) -> [String] { (read(g.body)["new_words"] as? [[String: String]] ?? []).map { $0["written_form"]! + $0["result"]! } }
+    func play(_ g: inout Game, while on: (Game) -> Bool) { while on(g) { for x in g.meanings { _ = g.tap(.meaning, x); _ = g.tap(.written, x) }; if on(g) { g.next() } } }
+    play(&l) { $0.group == 0 }; need(!l.finished && l.guide == w[3] && l.progress == 0 && learned(l) == ["w1right", "w2right", "w3right"] && results(l).isEmpty, "the next new words should come, and those you have learned be added: \(read(l.body))")
+    play(&l) { !$0.finished }; need(learned(l).count == 5 && l.cheer == "complete", "it should end when there are no more: \(learned(l))")
+    var short = Game(l.deck, "vi", minutes: 1, at: t); short.next(); short.timeUp(); play(&short) { !$0.finished }
+    need(learned(short).count == 3 && read(short.body)["limit_seconds"] is NSNull, "when the time is up, the new words that you are on should still be learned, and no others: \(learned(short))")
+
+    // no limit = every word of the deck, once. In a number of minutes it goes round again
+    let many = (1...300).map { Word(item_key: "k\($0)", written: "w \($0)", meaning: "m \($0)") }
+    var long = Game(WordDeck(key: "all", label: "Everything", count: 300, next_at: nil, rounds: stride(from: 0, to: 300, by: 5).map { Array(many[$0..<$0 + 5]) }), "vi", at: t), seen: [Word] = []
+    func one(_ g: inout Game) { let x = g.meanings.first { !g.matched.contains($0.item_key) }!; seen.append(x); _ = g.tap(.meaning, x, at: t); _ = g.tap(.written, x, at: t); g.refill() }
+    while !long.finished, seen.count < 400 { one(&long) }
+    need(seen.count == 300 && Set(seen.map(\.item_key)).count == 300 && long.progress == 1, "a game without a limit should bring every word once: \(seen.count)")
+    seen = []; var timed = Game(WordDeck(key: "weak", label: "Weak words", count: 2, next_at: nil, rounds: [Array(many[0..<5])]), "vi", minutes: 3, spare: many, at: t)
+    for _ in 0..<200 { let was = timed.meanings; one(&timed); need(Set(timed.meanings.map(\.item_key)).count == 5 && !timed.finished && (timed.meanings == was || timed.meanings.contains { !was.contains($0) }), "a game against the clock should not run out of words") }
+    timed.timeUp(); need(read(timed.body)["limit_seconds"] as? Int == 180 && read(timed.body)["active_seconds"] as? Int == 180 && timed.pairs == 200, "a game against the clock should be sent with its time: \(read(timed.body))")
     need(spoken("[place] + ở đâu…?") == "ở đâu ?", "signs in a word should not be said: \(spoken("[place] + ở đâu…?"))")
 
     let folder = URL.temporaryDirectory.appending(path: "practice-\(UUID())"), file = folder.appending(path: "practice.json"); defer { try? FileManager.default.removeItem(at: folder) }
@@ -595,6 +650,10 @@ struct PracticeSign: View {
     down = true; play(p); need(p.end?.saved == nil && !p.note.isEmpty && p.signedIn, "without a network it should say so")
     down = false; let q = Practice(file: file); pretend(q); wait { await q.sync() }   // the widgets start again
     need(taken.count == 3 && q.kept.games.isEmpty && q.dealt != nil, "a game from before should be sent when the network is back: \(taken)")
+    q.limit(1); need(Practice(file: file).kept.minutes == 1, "it should remember how long you play")
+    q.start(q.dealt!.decks[0]); let on = q.game!, x = on.meanings[0]; q.tap(.meaning, x); q.tap(.written, x); q.timeUp(UUID()); need(q.game?.id == on.id && on.time != nil, "only its own time should end a game")
+    q.timeUp(on.id); wait { await q.sync() }; need(q.game == nil && q.end?.saved != nil && q.best && taken.count == 4, "when the time is up the game should end and be saved")
+    try! Data(#"{"client":"me","refresh":"r","quiet":true,"games":[]}"#.utf8).write(to: folder.appending(path: "old.json")); need(Practice(file: folder.appending(path: "old.json")).signedIn, "an update should not sign you out")
     token = 9; log = []; wait { await q.sync() }; need(q.signedIn && log == ["/practice", "/token", "/practice"], "a token that the server does not know any more should be replaced: \(log)")
     valid = ""; token = 20; wait { await q.sync() }; need(!q.signedIn && !Practice(file: file).signedIn && !q.note.isEmpty, "when the server has signed you out, it should ask you to sign in")
 }
@@ -603,13 +662,13 @@ struct PracticeSign: View {
     let some = [("chào", "hello"), ("cảm ơn", "thank you"), ("nước", "water"), ("bao nhiêu tiền?", "how much is it?"), ("ngon", "delicious, tasty"), ("đi", "to go")].map { Word(item_key: $0.0, written: $0.0, meaning: $0.1) }
     func deck(_ key: String, _ label: String, _ n: Int, _ rounds: [[Word]]) -> WordDeck { WordDeck(key: key, label: label, count: n, next_at: nil, rounds: rounds) }
     let set = [Array(some[0..<5]), Array(some[1...])], vi = Dealt.Language(code: "vi", name: "Vietnamese")
-    let decks = [deck("smart", "Smart practice", 24, set), deck("due", "Due now", 18, set), deck("weak", "Weak words", 0, []), deck("learn", "Learn new words", 940, set), deck("all", "Everything", 312, set)]
+    let decks = [deck("smart", "Smart practice", 24, set), deck("due", "Due now", 18, set), deck("weak", "Weak words", 0, []), deck("learn", "Learn new words", 940, [set[0]]), deck("all", "Everything", 312, set)]
     func page(_ change: (Practice) -> Void) -> Practice { let p = Practice(file: nil); p.kept.refresh = "x"; p.dealt = Dealt(language: vi, languages: [vi], decks: decks); change(p); return p }
     let saved = Saved(words_added: 0, moved_up: 8, moved_down: 1, resting: 1, no_longer_weak: nil, today_seconds: 725)
     func played(_ g: Game) -> Game { var g = g; for x in g.meanings.prefix(2) { _ = g.tap(.meaning, x); _ = g.tap(.written, x) }; _ = g.tap(.meaning, g.meanings[2]); return g }
     func done(_ g: Game) -> Game { var g = g; if !g.learning { _ = g.tap(.meaning, some[1]); _ = g.tap(.written, some[3]) }; while !g.finished { for x in g.meanings { _ = g.tap(.meaning, x); _ = g.tap(.written, x) }; g.next() }; return g }
     return [("", page { _ in }), ("-door", page { $0.kept.refresh = "" }),
-            ("-board", page { let g = played(Game(decks[0], "vi")); $0.game = g; $0.lit = (["meaning\(g.meanings[3].item_key)", "written\(g.meanings[4].item_key)"], true) }), ("-learn", page { $0.game = Game(decks[3], "vi") }),
+            ("-board", page { let g = played(Game(decks[0], "vi")); $0.game = g; $0.lit = (["meaning\(g.meanings[3].item_key)", "written\(g.meanings[4].item_key)"], true) }), ("-learn", page { $0.game = Game(decks[3], "vi") }), ("-timed", page { $0.game = played(Game(decks[0], "vi", minutes: 3)) }),
             ("-result", page { $0.end = (done(Game(decks[0], "vi")), saved) }), ("-learned", page { $0.end = (done(Game(decks[3], "vi")), Saved(words_added: 5, moved_up: 0, moved_down: 0, resting: 0, no_longer_weak: 0, today_seconds: 725)) }),
             ("-offline", page { $0.dealt = nil; $0.note = "Can't reach your words right now" })]
 }
