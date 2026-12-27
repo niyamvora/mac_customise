@@ -157,14 +157,14 @@ final class Grip: NSView {
     unowned let widget: Widget
     var pointer = { NSEvent.mouseLocation }   // not the event's own place, because the window moves along
     private var from: (pointer: NSPoint, frame: NSRect)?
-    private var hover = false { didSet { needsDisplay = true } }
+    private(set) var hover = false { didSet { needsDisplay = true } }
     init(_ x: Int, _ y: Int, _ widget: Widget) { self.x = x; self.y = y; self.widget = widget; super.init(frame: .zero); clipsToBounds = true }
     required init?(coder: NSCoder) { fatalError() }
-    static let side = 8.0, corner = 20.0
     func place(in b: NSRect) {
+        let small = min(1, widget.k), corner = 20 * small   // a small widget has small ones, or they would lie over its buttons
         func span(_ d: Int, _ length: Double, _ across: Int) -> (Double, Double) {
-            let thick = across == 0 ? Grip.side : Grip.corner
-            return d < 0 ? (0, thick) : d > 0 ? (length - thick, thick) : (Grip.corner, max(0, length - 2 * Grip.corner))
+            let thick = across == 0 ? 8 * small : corner
+            return d < 0 ? (0, thick) : d > 0 ? (length - thick, thick) : (corner, max(0, length - 2 * corner))
         }
         let (l, w) = span(x, b.width, y), (u, h) = span(y, b.height, x)
         frame = NSRect(x: l, y: u, width: w, height: h)
@@ -172,7 +172,10 @@ final class Grip: NSView {
     override var mouseDownCanMoveWindow: Bool { false }
     override func menu(for event: NSEvent) -> NSMenu? { widget.host.menu(for: event) }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-    override func updateTrackingAreas() { trackingAreas.forEach(removeTrackingArea); addTrackingArea(NSTrackingArea(rect: bounds, options: [.mouseEnteredAndExited, .activeAlways], owner: self)) }
+    override func updateTrackingAreas() {
+        trackingAreas.forEach(removeTrackingArea); addTrackingArea(NSTrackingArea(rect: bounds, options: [.mouseEnteredAndExited, .activeAlways], owner: self))
+        hover = window.map { bounds.contains(convert($0.mouseLocationOutsideOfEventStream, from: nil)) } ?? false   // when it has moved away from under the pointer, no mouseExited comes
+    }
     override func mouseEntered(with event: NSEvent) { hover = true }
     override func mouseExited(with event: NSEvent) { hover = false }
     override func mouseDown(with event: NSEvent) { from = (pointer(), widget.panel.frame); needsDisplay = true }
@@ -355,6 +358,8 @@ func need(_ ok: Bool, _ why: String) { if !ok { print("check failed: \(why)"); e
     let huge = w.pulled(start, 1, 0, by: NSSize(width: 9000, height: 0), room: NSSize(width: 400, height: 900)); need(huge == 2, "it should fit on the screen: \(huge)")
     _ = pull(1, 0, 100, 0); need(w.panel.backingScaleFactor / w.k == NSPanel().backingScaleFactor && w.host.frame.size == NSSize(width: 300, height: 150), "what is in it should be drawn again at its size")
     let held = w.grips.map(\.frame); need(held.allSatisfy { NSRect(x: 0, y: 0, width: 300, height: 150).contains($0) } && !held.indices.contains { i in held.indices.contains { $0 > i && held[$0].intersects(held[i]) } }, "the grips should sit at the rim, side by side: \(held)")
+    let g = w.grips[1], e = NSEvent.mouseEvent(with: .mouseMoved, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil, eventNumber: 0, clickCount: 0, pressure: 0)!
+    w.panel.setFrameOrigin(NSPoint(x: -9000, y: 0)); g.mouseEntered(with: e); let lit = g.hover; g.updateTrackingAreas(); need(lit && !g.hover, "a side should not stay lit when the pointer is somewhere else")
     w.reset(); need(w.panel.frame == NSRect(x: 7, y: 9, width: 200, height: 100) && w.k == 1, "it should go back to its place and size")
 }
 /// `--check <folder> <time>…` tests the day against the wallpaper's times, then lets the theme test and draw its own things. Anything else runs the app.
