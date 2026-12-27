@@ -1,6 +1,7 @@
 .DS_Store
 /themes/*/*/build/
 /app/build/
+/shared/build/
 __pycache__/
 *.keystore
 *.jks

@@ -6,7 +6,7 @@
     ~/Code/miniapp/mac/mac_customise/themes/kamakura/macbook/theme build     redraw after changing anything below
 
 To switch only one part without the app, use `theme on` or `theme off` with its name: `wallpaper`, `folders`, `widgets`, `apps`, `desktop`, `code`, `terminal`.
-It asks for your password when it changes app icons, because App Store, Microsoft and Google apps need it.
+The first time app icons change, it asks for your password, because App Store, Microsoft and Google apps need it. After that it never asks again.
 
 **Vending machine:** click the "Apps & folders" sign, or the machine in the painting. Esc or a click anywhere else closes it.
 **Bare wallpaper:** click to push the windows aside, click again to bring them back.

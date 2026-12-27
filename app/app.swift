@@ -38,7 +38,8 @@ struct Root: View {
             if model.loaded, model.shown.isEmpty { Lost() } else if !model.loaded { ProgressView() } else {
                 Page(page: page, part: $part, hour: $hour).safeAreaInset(edge: .bottom, spacing: 0) { Bar() }
             }
-        }.sheet(item: $model.ask) { a in switch a { case .permission: Permission(); case .password(let apps): Password(apps: apps) } }
+        }.sheet(isPresented: $model.asking) { Permission() }
+            .confirmationDialog("Take everything off and remove Themes?", isPresented: $model.leaving) { Button("Remove", role: .destructive) { model.leave() } } message: { Text("Your Mac goes back to how it was before, and the app goes to the Trash. Your own pictures in Pictures › Themes stay.") }
     }
 }
 struct Page: View {
@@ -73,8 +74,22 @@ struct Sidebar: View {
                 }
             }
         }.listStyle(.sidebar).safeAreaInset(edge: .bottom) {
-            Button { NSWorkspace.shared.open(repo.appending(path: "themes")) } label: { Text("A new folder in \(Text("themes").underline()) shows up here by itself.").font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.leading) }.buttonStyle(.plain).padding(14)
+            VStack(alignment: .leading, spacing: 12) {
+                if !model.news.isEmpty { News() }
+                Button { NSWorkspace.shared.open(repo.appending(path: "themes")) } label: { Text("A new folder in \(Text("themes").underline()) shows up here by itself.").font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.leading) }.buttonStyle(.plain)
+            }.padding(14)
         }
+    }
+}
+/// There is something newer on GitHub. Nothing happens before you click.
+struct News: View {
+    @EnvironmentObject var model: Model
+    var body: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            Label("There is an update", systemImage: "arrow.down.circle.fill").fontWeight(.medium)
+            Text(model.news.prefix(2).joined(separator: "\n") + (model.news.count > 2 ? "\nand \(model.news.count - 2) more" : "")).font(.caption).foregroundStyle(.secondary).lineLimit(6).help(model.news.joined(separator: "\n"))
+            Button("Update") { model.update() }.disabled(model.busy != nil)
+        }.padding(12).frame(maxWidth: .infinity, alignment: .leading).background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
     }
 }
 /// What is about to change, and what a script is doing.
@@ -162,6 +177,7 @@ struct Mix: View {
             Menu("Take all of it from") {
                 ForEach(model.shown) { t in Button(t.title) { withAnimation { model.pick.takeAll(of: t) } }.disabled(t.tooNew != nil) }
                 Divider(); Button("Nothing: everything as it was") { withAnimation { model.pick.on = [:] } }
+                Divider(); Button("Remove Themes from this Mac…") { model.leaving = true }.disabled(model.busy != nil)
             }.fixedSize().padding(.top, 10).padding(.leading, 9)
         }
     }
@@ -196,17 +212,19 @@ struct Shelf: View {
                     }
                 }
             }
+            if let why = Shelf.again[part], model.now.on[part] != nil, model.pick.on[part] == model.now.on[part] {
+                HStack(spacing: 10) { Button(part == .wallpaper ? "Put it on again" : "Put them on again") { model.again(part) }.disabled(model.busy != nil); Text(why).font(.callout).foregroundStyle(.secondary) }
+            }
             switch part {
             case .wallpaper: YourPictures(adding: $adding)
             case .widgets: if let t = model.theme(model.pick.on[.widgets]), t.widgets.count > 1 { WidgetShelf(theme: t) }
-            case .apps, .folders:
-                if model.now.on[part] != nil, model.pick.on[part] == model.now.on[part] {
-                    HStack(spacing: 10) { Button("Put them on again") { model.again(part) }.disabled(model.busy != nil); Text(part == .apps ? "If some have their old icon again, for example after an update." : "If some have gone, for example after a restart with Google Drive.").font(.callout).foregroundStyle(.secondary) }
-                }
             default: EmptyView()
             }
         }
     }
+    /// What can get lost although it is on, and how.
+    private static let again: [Part: String] = [.wallpaper: "If you use several desktops (Spaces). macOS only changes the one in front, so do this on each of them.",
+                                                .apps: "If some have their old icon again, for example after an update.", .folders: "If some have gone, for example after a restart with Google Drive."]
 }
 struct Card: View {
     @EnvironmentObject var model: Model
@@ -443,28 +461,8 @@ struct Permission: View {
         VStack(alignment: .leading, spacing: 14) {
             Label("Let Themes change the icons of your apps", systemImage: "lock.open.fill").font(.title3.bold())
             Text("macOS wants you to allow this once. In System Settings, under Privacy & Security and then App Management, switch on Themes, and come back here. If macOS wants to quit Themes for it, let it: what you have picked is still there afterwards.").fixedSize(horizontal: false, vertical: true)
-            HStack { Button("Cancel", role: .cancel) { model.ask = nil }.keyboardShortcut(.cancelAction); Spacer(); Button("Skip the app icons") { model.skipApps() }; Button("Open System Settings") { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AppBundles")!) }.buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction) }
+            HStack { Button("Cancel", role: .cancel) { model.asking = false }.keyboardShortcut(.cancelAction); Spacer(); Button("Skip the app icons") { model.skipApps() }; Button("Open System Settings") { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AppBundles")!) }.buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction) }
         }.padding(22).frame(width: 520)
-    }
-}
-struct Password: View {
-    @EnvironmentObject var model: Model
-    let apps: [String]
-    @State private var password = ""
-    @State private var wrong = false
-    @State private var busy = false
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Label("Your Mac password", systemImage: "key.fill").font(.title3.bold())
-            Text("These came from the App Store or an installer, and macOS lets only an administrator change their icon: \(apps.joined(separator: ", ")).").fixedSize(horizontal: false, vertical: true)
-            SecureField("Password", text: $password).textFieldStyle(.roundedBorder).onSubmit(go)
-            Text(wrong ? "That was not the password. Try it again." : "It goes to macOS and is not kept.").font(.callout).foregroundStyle(wrong ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
-            HStack { Button("Cancel", role: .cancel) { model.ask = nil }.keyboardShortcut(.cancelAction); Spacer(); Button("Go on without these apps") { model.putOn(password: nil) }; Button("Continue", action: go).buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction).disabled(password.isEmpty || busy) }
-        }.padding(22).frame(width: 500)
-    }
-    private func go() {
-        guard !password.isEmpty, !busy else { return }
-        busy = true; Task { if await Model.right(password) { model.putOn(password: password) } else { wrong = true; password = "" }; busy = false }
     }
 }
 
@@ -479,7 +477,7 @@ func need(_ ok: Bool, _ why: String) { if !ok { print("check failed: \(why)"); e
     need(steps(now, pick).isEmpty, "without a change there is nothing to do")
     pick.on[.wallpaper] = "b"; pick.on[.apps] = "b"; pick.on[.desktop] = nil; pick.look = "A Day"; pick.hidden["a"] = []; pick.fonts.codeSize = 14; pick.on[.fonts] = "yours"
     need(steps(now, pick) == [Step(script: "uninstall", args: ["desktop"]), Step(script: "themes/a/macbook/theme", args: ["hide"]), Step(script: "install", args: ["wallpaper=b", "apps=b"]), Step(script: "themes/a/macbook/theme", args: ["look", "A Day"]), Step(script: "shared/fonts.zsh", args: ["code-size=14"])], "the wrong commands for a mixture: \(steps(now, pick))")
-    need(steps(now, now, again: [.wallpaper]) == [Step(script: "install", args: ["wallpaper=a"])] && steps(now, pick).filter(\.apps).count == 1, "a part that goes on again needs its command, and only app icons need a password")
+    need(steps(now, now, again: [.wallpaper]) == [Step(script: "install", args: ["wallpaper=a"])] && steps(now, pick).filter(\.apps).count == 1, "a part that goes on again needs its command, and only app icons need a permission")
     need((try? JSONDecoder().decode(Setup.self, from: JSONEncoder().encode(pick))) == pick, "what you have picked would not come back after a restart")
     now.on[.code] = nil; now.look = "Mine"; need(steps(now, now).isEmpty, "colours of your own are nobody's business")
     let d = files.temporaryDirectory.appending(path: "themes-check-\(getpid())"), a = d.appending(path: "a/sea.jpg"), into = d.appending(path: "b")
@@ -489,7 +487,7 @@ func need(_ ok: Bool, _ why: String) { if !ok { print("check failed: \(why)"); e
 
     let app = NSApplication.shared; app.setActivationPolicy(.prohibited)
     Task {
-        let model = Model(); await model.refresh()
+        let model = Model(); need((try? unpack()) != nil, "what the app brings does not fit into \(repo.path)"); await model.refresh()
         need(!model.shown.isEmpty, "no themes in \(repo.path)")
         for t in model.themes { need(t.id == "yours" || (!t.title.isEmpty && !t.paintings.isEmpty && t.paintings.allSatisfy { files.fileExists(atPath: $0.file.path) } && t.parts.contains(.code) == !t.looks.isEmpty), "\(t.id): something is missing") }
         if ProcessInfo.processInfo.environment["CHECK"] != nil { await trial(model) }
@@ -501,14 +499,13 @@ func need(_ ok: Bool, _ why: String) { if !ok { print("check failed: \(why)"); e
 @MainActor func trial(_ model: Model) async {
     func until(_ what: String, _ ok: () -> Bool) async { for _ in 0..<1200 { if ok() { return }; try? await Task.sleep(for: .milliseconds(100)) }; need(false, "\(what): not done after two minutes") }
     func put(_ what: String) async {
-        model.putOn(); if case .password(let apps) = model.ask { need(apps == ["Google Chrome"], "asks for the password for \(apps)"); model.putOn(password: "right") }
-        await until(what) { !model.changing }
+        model.putOn(); need(!model.asking, "\(what): it thinks that it may not change apps"); await until(what) { !model.changing }
         need(model.trouble == nil && model.changes.isEmpty, "\(what): \(model.changes) not on. \(model.trouble ?? "")")
     }
     let first = model.shown.first!, last = model.shown.last!, picture = files.temporaryDirectory.appending(path: "sea.png"); try? files.copyItem(at: last.paintings[0].file, to: picture)
     model.add(pictures: [picture]); await until("adding a picture") { !model.pictures.isEmpty && model.pick.on[.wallpaper] != nil }
     need(model.pick.on[.wallpaper] == "yours", "pictures you add should be picked if no theme's wallpaper is on")
-    for p in [Part.apps, .folders, .widgets] { model.pick.on[p] = last.id }; model.pick.on[.code] = first.id; model.pick.look = first.looks.last!.id; model.font { $0.code = "Menlo" }   // VS Code comes before the app icons then, and must leave them the password
+    for p in [Part.apps, .folders, .widgets] { model.pick.on[p] = last.id }; model.pick.on[.code] = first.id; model.pick.look = first.looks.last!.id; model.font { $0.code = "Menlo" }
     await put("a mixture"); need(model.now.on == [.wallpaper: "yours", .apps: last.id, .folders: last.id, .widgets: last.id, .code: first.id, .fonts: "yours"] && model.now.look == first.looks.last!.id && model.now.fonts.code == "Menlo", "the mixture is not on: \(model.now)")
     try? files.removeItem(at: model.pictures[0]); try? files.copyItem(at: picture, to: yourFolder.appending(path: "other.png")); await model.refresh()
     need(model.changes == [.wallpaper], "other pictures should be offered as a change"); await put("other pictures")
@@ -524,16 +521,17 @@ func need(_ ok: Bool, _ why: String) { if !ok { print("check failed: \(why)"); e
         try! rep.representation(using: .jpeg, properties: [.compressionFactor: 0.9])!.write(to: URL(fileURLWithPath: "\(dir)/\(name)-\(tag).jpg"))
     }
     Task {
-        let model = Model(); await model.refresh(); try! files.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        let model = Model(); _ = try? unpack(); await model.refresh(); try! files.createDirectory(atPath: dir, withIntermediateDirectories: true)
         @MainActor func page(_ id: String, _ part: Part) -> some View {
             HStack(spacing: 0) { Sidebar(page: .constant(id)).frame(width: 220); Page(page: id, part: .constant(part), hour: .constant(.noon)).safeAreaInset(edge: .bottom, spacing: 0) { Bar() } }.environmentObject(model)
         }
         for p in Part.allCases { await shot("mac-\(p.rawValue)", 1240, 1000, page("mac", p)) }
         for t in model.shown { await shot("theme-\(t.id)", 1240, 3500, page(t.id, .wallpaper)) }
-        // the line at the bottom in all its states, and the two questions
+        // the line at the bottom in all its states, the question, and what is new
         let bars = (0..<4).map { _ in let m = Model(); m.themes = model.themes; m.now = model.now; m.pick = model.now; return m }
         bars[0].pick.takeAll(of: model.shown.last!); bars[0].pick.on[.wallpaper] = nil; bars[1].busy = "wallpaper: on"; bars[2].trouble = "one line\nand another"; bars[3].done = true
-        await shot("bar", 1000, 900, VStack(spacing: 30) { ForEach(0..<4) { Bar().environmentObject(bars[$0]) }; Permission(); Password(apps: ["Microsoft Word", "WhatsApp"]) }.environmentObject(model))
+        model.news = ["Kamkhoi: VS Code colours for night and day, and file icons with a pup in every folder", "The widgets use less power", "A third one"]
+        await shot("bar", 1000, 900, HStack(alignment: .top, spacing: 30) { Sidebar(page: .constant("mac")).frame(width: 220); VStack(spacing: 30) { ForEach(0..<4) { Bar().environmentObject(bars[$0]) }; Permission() } }.environmentObject(model))
         exit(0)
     }
     app.run()

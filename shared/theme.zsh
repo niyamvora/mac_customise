@@ -20,16 +20,21 @@ theme=${PWD:h:t}
 (( EUID )) || { echo "Run this without sudo. It asks for your password when it needs it."; exit 1 }
 
 quiet() { "$@" 2> >(grep -v CoreSVG >&2) }   # macOS complains about one of the drawings, which comes out fine
+compile() {   # program source…   for this Mac, or for every kind of Mac that a download is for: app/dmg names their chips in $CHIPS
+  local c all=()
+  for c in ${=CHIPS}; do [[ ${chip:-$c} != $c ]] || { swiftc -O -target $c-apple-macos$needs.0 ${@[2,-1]} -o $1.$c; all+=($1.$c) }; done
+  if (( $#all )); then lipo -create $all -output $1; rm -f $all; else swiftc -O ${@[2,-1]} -o $1; fi
+}
 pictures() {   # in the background: the caller waits for $pids
-  { [[ build/wallpaper-bin -nt $shared/wallpaper.swift ]] || swiftc -O $shared/wallpaper.swift -o build/wallpaper-bin; build/wallpaper-bin build build/wallpaper.heic $blend $paintings } & pids+=($!)
-  if [[ -f ../icons/look.swift ]]; then { swiftc -O $shared/icons.swift ../icons/look.swift -o build/icons-bin && quiet build/icons-bin build } & pids+=($!); fi
+  { [[ -x build/wallpaper-bin && ! $shared/wallpaper.swift -nt build/wallpaper-bin ]] || compile build/wallpaper-bin $shared/wallpaper.swift; build/wallpaper-bin build build/wallpaper.heic $blend $paintings } & pids+=($!)
+  if [[ -f ../icons/look.swift ]]; then { compile build/icons-bin $shared/icons.swift ../icons/look.swift; quiet build/icons-bin build } & pids+=($!); fi
 }
 stills() {   # each painting on its own, named after its picture: for the widgets that switch them, and for the Themes app
   local p pids=(); rm -rf build/paintings; mkdir -p build/paintings
   for p in $paintings; do build/wallpaper-bin still build/paintings/${${p%@*}:t:r}.heic ${p#*=} & pids+=($!); done
   for p in $pids; do wait $p; done
 }
-widgets() { swiftc -O $shared/desk.swift src/widgets.swift -o build/widgets-bin & pids+=($!) }
+widgets() { compile build/widgets-bin $shared/desk.swift src/widgets.swift & pids+=($!) }
 bundle() {   # [key=text]…   makes the app from widgets-bin, build/paintings (each one on its own) and what the theme has put in its Resources, and lets it test itself
   local c=build/${app:t}/Contents name=${app:t:r} kv
   rm -rf build/preview; mkdir -p $c/{MacOS,Resources} build/preview; cp build/widgets-bin $c/MacOS/$name; cp -R build/paintings $c/Resources/
@@ -41,26 +46,14 @@ bundle() {   # [key=text]…   makes the app from widgets-bin, build/paintings (
 }
 
 drawn() {   # is everything in build/ newer than what it is made from?
+  [[ ! -e $shared/ready || ! -e build/.drawn || -n $sources ]] || return 0   # a downloaded app brings all of it, and the Mac it is on can't draw
   local f
-  for f in theme src/**/*(N.) vscode/**/*(N.) ../icons/look.swift(N) ../pic*/*(N.) $sources $shared/*.(swift|txt|ttf)(N) $shared/glyphs/*(N); do [[ $f -ot build/.drawn ]] || return 1; done
+  for f in theme src/**/*(N.) vscode/**/*(N.) ../icons/look.swift(N) ../pic*/*(N.) $sources $shared/{icons,wallpaper,desk}.swift(N) $shared/*.(txt|ttf)(N) $shared/glyphs/*(N); do [[ $f -ot build/.drawn ]] || return 1; done
 }
 draw() { echo "Drawing $title…"; mkdir -p build; touch build/.begun; build; mv build/.begun build/.drawn }   # what changes meanwhile counts as newer
 
 # Everything that needs you comes first, so that the rest can run on its own.
-password() {   # apply | revert
-  (( ! $+theirs )) || return 0
-  typeset -ga theirs=(/Applications/*.app(N/^U))   # from the App Store and from installers: only an administrator may change them
-  local ours=(${(f)"$(cat $state/icons.txt 2>/dev/null)"})
-  [[ $1 != revert ]] || theirs=(${theirs:*ours})
-  (( $#theirs )) || return 0
-  local how=()
-  if [[ -n $PASSWORD_ON_STDIN ]]; then how=(-S -p "")   # the Themes app has asked for it
-  else echo "$#theirs of your apps need your Mac password before their icon can change. Type it once; nothing shows while you do. Control-C goes on without them."; fi
-  trap : INT   # Control-C ends the question, not everything
-  if sudo "${how[@]}" -v; then while sleep 50 && kill -0 $$ 2>/dev/null; do sudo -n -v || break; done &>/dev/null &   # keeps it valid until we are done
-  else echo "\nGoing on without it. Those apps stay as they are."; theirs=(); fi
-  trap - INT
-}
+password() { [[ -n $asked ]] || { asked=1; $shared/password.zsh $1 || true } }   # apply | revert. Only the first time ever, see there
 allowed() {
   ls ~/Desktop ~/Documents ~/Downloads &>/dev/null || true   # makes macOS ask now whether these may be opened
   local app=(/Applications/*.app(N/U[1])) key
@@ -82,6 +75,7 @@ note() {   # the file that is on the desktop
 }
 ours() {   # is it still one of our pictures that is on the desktop? You may have chosen another wallpaper in System Settings since. That one is yours, and nothing writes over it
   local now=$(build/wallpaper-bin now)
+  [[ ! $now =~ '/Library/Application Support/.+/[a-z]+-[0-9a-f]{32}\.heic$' ]] || return 0   # made by `on-wallpaper` of any theme: each Space has its own, and this one may still have the one from before
   [[ -f $state/wallpaper && -n $now ]] && { [[ $now == ($yours|$HOME/Applications)/* ]] || grep -qF -- "$now" $state/wallpaper }   # until December 2026 the signs took their paintings from ~/Applications
 }
 on-wallpaper() {
@@ -124,7 +118,6 @@ off-widgets() { stop_widgets; moved=; rm -rf $app ~/Library/LaunchAgents/$id.pli
 app_icons() {
   password $1; stale=1
   quiet build/icons-bin $1 apps $state/icons.txt || [[ $1 == revert ]]   # what macOS did not let go is counted below
-  (( ! $#theirs )) || quiet sudo -n build/icons-bin $1 apps $state/icons.txt || true
   # the Dock keeps drawn icons in its own cache file and rebuilds it when missing
   rm -f "$(getconf DARWIN_USER_CACHE_DIR)com.apple.dock.iconcache"; killall Dock; echo "Dock restarted. If it covers a full-screen window, move the pointer over it and away."
 }
@@ -204,15 +197,18 @@ install() {
   fits
   [[ -z ${(M)parts:#apps} ]] || password apply
   allowed
-  draw
+  [[ -e $shared/ready ]] && drawn || draw
   on
   echo "\n$title is on. To take it off again, all of it or only some parts: ${PWD:h:h:h}/uninstall"
 }
 
 info() {   # what this theme is and has, for the Themes app: a fact on each line, its fields between tabs
-  local p t=$'\t'
+  local p still t=$'\t'
   print -rl -- "title$t$title" "about$t$about" "needs$t$needs" "chip$t$chip" "parts$t$parts" "id$t$id"
-  for p in $paintings; do print -r -- "painting$t${p%%=*}$t${${${p#*=}%@*}:A}$t${p##*@}"; done
+  for p in $paintings; do   # as `stills` made it, or as it was painted, and then with the part that shows
+    still=$PWD/build/paintings/${${p%@*}:t:r}.heic
+    if [[ -f $still ]]; then print -r -- "painting$t${p%%=*}$t$still$t"; else print -r -- "painting$t${p%%=*}$t${${${p#*=}%@*}:A}$t${p##*@}"; fi
+  done
   [[ -z ${(M)parts:#code} ]] || print -r -- "look$t$(code_get workbench.colorTheme)"
   ! drawn || print drawn
 }
@@ -225,7 +221,7 @@ mkdir -p $data $state/on
 case $what in
   build) draw; [[ ! -d build/icons ]] || { mkdir -p ../icons/mac; cp build/icons/apps/*.png ../icons/mac/ } ;;   # the finished set, for anyone who only wants the icons
   install) install ;;
-  on) fits; drawn || draw; on $which ;;
+  on) fits; want=(${which:-$parts}); (( ! $want[(Ie)apps] )) || password apply; drawn || draw; on $which ;;
   off) [[ -x build/wallpaper-bin && ( -x build/icons-bin || ! -f ../icons/look.swift ) ]] || { mkdir -p build; pids=(); pictures; wait }; off $which ;;
   note) [[ ! -f $data/wallpaper ]] || { drawn || draw; note "$(<$data/wallpaper)"; rm $data/wallpaper } ;;
   look) code_set workbench.colorTheme "$which"; echo "code: $which" ;;   # one of the colour themes in vscode/package.json

@@ -201,7 +201,7 @@ cd ~/Code/miniapp/mac/mac_customise
 ./install harbor
 ```
 
-It asks for your password first, because 18 apps such as WhatsApp and Word need it. Then it builds everything and takes over from the theme that is on. To change one part only, use the Themes app (`./install` without a name), or run `./install wallpaper=harbor`. The parts are `wallpaper`, `folders`, `widgets`, `apps`, `desktop`, `code` and `terminal`.
+The very first time, it asks for your password, because 18 apps such as WhatsApp and Word need it. Then it builds everything and takes over from the theme that is on. To change one part only, use the Themes app (`./install` without a name), or run `./install wallpaper=harbor`. The parts are `wallpaper`, `folders`, `widgets`, `apps`, `desktop`, `code` and `terminal`.
 
 Then:
 
@@ -289,7 +289,16 @@ Hold the Lock Screen > Customize, and pick a clock font and colour by hand. Its 
 - [ ] No old icons are left on the first home screen page, in the folders or in the Dock.
 - [ ] Commit and push to the private repo. The Android app file changes on every build, so skip it if nothing else changed.
 
-**Before making anything public:** start a new repo, because the old versions stay in this one's history. Leave out `shared/folders.txt`, `android.txt` and `ios.txt` (your folders and installed apps), replace the 16 Apple symbols in `shared/apps.txt`, and remember that app logos belong to their owners.
+### A new download
+
+After a push, every Themes app that was built from this repo offers the update by itself. The download has to be made:
+
+1. Raise `version` at the top of `app/make`, and commit and push. A downloaded app only notices a higher number than its own.
+2. If the new theme draws something for a popular app or folder, give it a row in `app/public/apps.txt` or `folders.txt`. These lists take the place of yours, so your folders and Apple's symbols stay out of the download.
+3. Run `app/dmg`. It makes `app/build/Themes.dmg` in about a minute, and the first lines of that script say how Apple gets to check it.
+4. `gh release create v1.2 app/build/Themes.dmg --title "Themes 1.2" --notes "What is new"`
+
+**Before making the code public:** start a new repo, because the old versions stay in this one's history. Leave out `shared/folders.txt`, `android.txt` and `ios.txt` (your folders and installed apps), replace the 16 Apple symbols in `shared/apps.txt`, and remember that app logos belong to their owners. The download has none of the first two.
 
 ## Your rules
 
@@ -301,6 +310,8 @@ Follow them for every theme unless you say otherwise.
 - The icon of the Themes app takes nothing from the themes, because there will be more of them. It is drawn in `app/icon.swift`.
 - Icons go on the main folders and on the folders on your Desktop. Folders inside them stay plain for now, unless `shared/folders.txt` lists them.
 - The Dock stays visible. The launcher opens from a sign on the desktop, not a keyboard shortcut.
+- Nothing may use battery or slow the Mac down. A widget doesn't look every few seconds whether something has changed: macOS tells it. What moves for long is a Core Animation layer, never a drawing that is made again for each step. With all widgets on, `top -l 2 -s 180 -pid $(pgrep -x Tanaka) -stats cpu,idlew,power,mem,time` shows less than 0.2 seconds more TIME in its second line, and about 15 more wake-ups (IDLEW).
+- Your password is asked once, for `shared/helper.swift`, and never again. So nothing else may need `sudo`.
 - One place in four lights changes with a slow fade: no ring, no slide. Four different scenes change at once.
 - You change the phone wallpapers yourself.
 - No battery on the lock screen, and no Google search bar on the home screen.
@@ -313,8 +324,9 @@ Follow them for every theme unless you say otherwise.
 | **Mac:** an app has its old icon again | The app updated. Run `theme on apps` again |
 | **Mac:** the Dock shows old icons | It keeps its own copies. `theme on apps` clears them |
 | **Mac:** the Dock covers a full-screen window | It was restarted. Switch to another Space and back |
-| **Mac:** the wallpaper didn't change | macOS only changes the desktop in front. Go there and run `theme on wallpaper` |
-| **Mac:** "Run this without sudo" | Leave `sudo` out. It asks for your password by itself |
+| **Mac:** the wallpaper didn't change | macOS only changes the desktop in front. Go there and press "Put it on again" under Wallpaper in the Themes app |
+| **Mac:** "Run this without sudo" | Leave `sudo` out. It asks for your password by itself, once |
+| **Mac:** some apps keep their old icon, and nothing asks for the password | Run `shared/password.zsh` in Terminal. It says nothing if all is well |
 | **Mac:** folders still show the old icons | Finder goes on showing the icons it knows. Run `killall Finder` |
 | **Mac:** Desktop folders are plain again after a restart | Google Drive seems to take the icons off when it starts, if it backs up your Desktop. Run `theme on folders` |
 | **Mac:** the Themes app says "The themes are gone" | The project folder was moved. Run `install` in it once more |

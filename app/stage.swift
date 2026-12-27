@@ -13,7 +13,7 @@ extension Color {
 // MARK: pictures
 /// Pictures from files, read small and away from the main thread, and kept.
 enum Pics {
-    private static let kept = NSCache<NSString, CGImage>()
+    private static let kept = { let c = NSCache<NSString, CGImage>(); c.totalCostLimit = 200 << 20; return c }()   // 200 MB, however many themes there are. What goes is read again when it shows
     static let full = 1500, soft = 48   // two sizes: for the small desktop, and only the colours, for what lies behind something
     nonisolated(unsafe) static var wait = false   // --check draws once and can't come back later
     static func key(_ f: URL, _ crop: CGRect?, _ px: Int) -> String {
@@ -28,7 +28,7 @@ enum Pics {
         guard var i = CGImageSourceCreateThumbnailAtIndex(src, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: Double(px) * bigger] as CFDictionary) else { return nil }
         if let c = crop { let k = Double(i.width) / w; i = i.cropping(to: CGRect(x: c.minX * k, y: c.minY * k, width: c.width * k, height: c.height * k)) ?? i }
         if px == soft { let c = CIImage(cgImage: i); i = CIContext().createCGImage(c.clampedToExtent().applyingGaussianBlur(sigma: 4), from: c.extent) ?? i }
-        kept.setObject(i, forKey: key as NSString); return i
+        kept.setObject(i, forKey: key as NSString, cost: i.bytesPerRow * i.height); return i
     }
     /// Reads a theme's paintings ahead, so that a click on another time of day fades straight into the next one.
     static func ahead(_ list: [Theme.Painting]) { Task.detached(priority: .utility) { for p in list { load(p.file, p.crop, full, key(p.file, p.crop, full)) } } }
@@ -180,7 +180,8 @@ struct LooseFiles: View {
     let theme: Theme?
     var body: some View {
         VStack(spacing: 18) {
-            ForEach(FolderIcon.all.filter { $0.hasPrefix("~/Desktop/") }.prefix(5), id: \.self) { f in
+            let there = FolderIcon.all.filter { $0.hasPrefix("~/Desktop/") }
+            ForEach((there.isEmpty ? FolderIcon.all : there).prefix(5), id: \.self) { f in   // the list of a download has none on the desktop
                 VStack(spacing: 4) { FolderIcon(theme: theme, path: f).frame(width: 76, height: 76); Text((f as NSString).lastPathComponent).font(.system(size: 15, weight: .semibold)).foregroundStyle(.white).shadow(color: .black, radius: 2).lineLimit(1) }.frame(width: 130)
             }
         }.offset(x: 1512 - 150, y: 262)

@@ -2,10 +2,27 @@
 // The app changes nothing itself. It runs `install`, `uninstall`, `theme` and `fonts.zsh`, so everything it does can be done in Terminal too, and undone.
 import SwiftUI
 
-let repo = URL(fileURLWithPath: Bundle.main.object(forInfoDictionaryKey: "Repo") as? String ?? "/nowhere")
 let state = URL.applicationSupportDirectory.appending(path: "mac_customise"), files = FileManager.default
 func text(_ u: URL) -> String { (try? String(contentsOf: u, encoding: .utf8)) ?? "" }
 func json(_ u: URL) -> [String: Any] { (try? JSONSerialization.jsonObject(with: Data(contentsOf: u))) as? [String: Any] ?? [:] }
+func fact(_ key: String) -> String { Bundle.main.object(forInfoDictionaryKey: key) as? String ?? "" }
+
+/// The scripts and the themes: the folder this app was built in. A downloaded app has them inside, as `kit`. Nothing may be written into an app, so it works with a copy of them.
+let kit = Bundle.main.url(forResource: "kit", withExtension: nil)
+let repo = fact("Repo").isEmpty ? URL.applicationSupportDirectory.appending(path: "Themes") : URL(fileURLWithPath: fact("Repo"))
+/// Makes that copy, the first time and after an update, and says if it did. It takes no room, because macOS only stores what differs. Themes that somebody has added stay.
+func unpack() throws -> Bool {
+    guard let kit, text(repo.appending(path: "shared/ready")) != text(kit.appending(path: "shared/ready")) else { return false }
+    try files.createDirectory(at: repo.appending(path: "themes"), withIntermediateDirectories: true)
+    let all = ["themes", ""].flatMap { dir in ((try? files.contentsOfDirectory(atPath: kit.appending(path: dir).path)) ?? []).filter { $0 != "themes" }.map { dir.isEmpty ? $0 : "\(dir)/\($0)" } }
+    for one in all.sorted(by: { $1 == "shared" && $0 != "shared" }) {   // `shared` last: its `ready` says that all of it is there
+        let to = repo.appending(path: one), new = repo.appending(path: "new"); try? files.removeItem(at: new)
+        try files.copyItem(at: kit.appending(path: one), to: new)
+        for u in [new] + (files.enumerator(at: new, includingPropertiesForKeys: nil)?.allObjects as? [URL] ?? []) { removexattr(u.path, "com.apple.quarantine", XATTR_NOFOLLOW) }   // you have already said yes to the app they came in
+        try? files.removeItem(at: to); try files.moveItem(at: new, to: to)
+    }
+    return true
+}
 
 /// The parts of a theme, named like in the scripts, and the fonts, which belong to none.
 enum Part: String, CaseIterable, Identifiable, Codable {
@@ -121,14 +138,11 @@ func steps(_ now: Setup, _ pick: Setup, again: Set<Part> = []) -> [Step] {
     return all
 }
 
-/// Runs one of the scripts, hands over every line as it comes, and all of it at the end.
-func run(_ script: String, _ args: [String] = [], password: String? = nil, line: @escaping @MainActor (String) -> Void = { _ in }) async -> (ok: Bool, said: String) {
+/// Runs one of the scripts, hands over every line as it comes, and all of it at the end. `calm` is for what nobody waits for: it makes way for everything else on the Mac.
+func run(_ script: String, _ args: [String] = [], calm: Bool = false, line: @escaping @MainActor (String) -> Void = { _ in }) async -> (ok: Bool, said: String) {
     let p = Process(), out = Pipe(); var said = ""
-    p.executableURL = script.hasPrefix("/") ? URL(fileURLWithPath: script) : repo.appending(path: script); p.arguments = args; p.standardOutput = out; p.standardError = out
-    if let password {
-        let input = Pipe(); p.standardInput = input; p.environment = ProcessInfo.processInfo.environment.merging(["PASSWORD_ON_STDIN": "1"]) { $1 }
-        input.fileHandleForWriting.write(Data((password + "\n").utf8)); try? input.fileHandleForWriting.close()
-    } else { p.standardInput = FileHandle.nullDevice }
+    p.executableURL = repo.appending(path: script); p.arguments = args; p.standardInput = FileHandle.nullDevice; p.standardOutput = out; p.standardError = out
+    if calm { p.qualityOfService = .utility }
     let end = AsyncStream<Int32> { c in p.terminationHandler = { c.yield($0.terminationStatus); c.finish() } }   // not waitUntilExit: called from here it sometimes sleeps for ever, although the script has ended
     do { try p.run(); for try await l in out.fileHandleForReading.bytes.lines { said += l + "\n"; await line(l) } } catch { return (false, error.localizedDescription) }
     return (await end.first { _ in true } == 0, said)
@@ -165,9 +179,10 @@ func copy(_ file: URL, into folder: URL) throws -> URL {
     @Published var trouble: String?   // what one said that didn't work
     @Published var changing = false   // it is one that changes this Mac, so the app has to stay until it is through
     @Published var done = false
-    @Published var ask: Ask?
+    @Published var asking = false   // whether this app may change other apps
+    @Published var leaving = false   // whether you really want to be rid of it
+    @Published var news: [String] = []   // what is newer on GitHub
     @Published private(set) var loaded = false
-    enum Ask: Identifiable { case permission, password([String]); var id: String { if case .permission = self { "permission" } else { "password" } } }
 
     func theme(_ id: String?) -> Theme? { themes.first { $0.id == id } }
     /// The themes themselves. Your own pictures are only a wallpaper.
@@ -185,14 +200,18 @@ func copy(_ file: URL, into folder: URL) throws -> URL {
 
     // MARK: reading
     func start() async {
+        var fresh = false; do { fresh = try await Task.detached(priority: .userInitiated) { try unpack() }.value } catch { trouble = error.localizedDescription }
         await refresh()
+        if fresh, let t = now.on[.widgets] { queue { _ = await run("themes/\(t)/macbook/theme", ["on", "widgets"], calm: true) } }   // they run all the time, so they get the new ones now
         if let d = UserDefaults.standard.data(forKey: "pick"), var kept = try? JSONDecoder().decode(Setup.self, from: d) {   // macOS may have asked to restart the app in between
             for (p, id) in kept.on where p != .fonts && theme(id) == nil { kept.take(p, from: now) }   // that theme is gone
             pick = kept
         }
         loaded = true; keep(); Pics.ahead(shown.flatMap(\.paintings))
         for t in shown where !t.drawn && t.tooNew == nil { draw(t.id) }
+        let r = await run("shared/update.zsh", [version], calm: true); if r.ok { news = r.said.split(separator: "\n").map(String.init) }   // once each time the app opens, and never in between
     }
+    private var version: String { fact("Commit").isEmpty ? fact("CFBundleShortVersionString") : fact("Commit") }
     /// Looks again at everything. What you have picked and not put on yet stays picked.
     func refresh() async {
         themes = await Theme.all(); pictures = yourPictures(); let new = await read()
@@ -206,7 +225,8 @@ func copy(_ file: URL, into folder: URL) throws -> URL {
         var s = Setup()
         for p in Part.allCases { let t = text(state.appending(path: "on/\(p.rawValue)")).trimmingCharacters(in: .whitespacesAndNewlines); if !t.isEmpty { s.on[p] = p == .fonts ? "yours" : t } }
         let note = text(state.appending(path: "wallpaper"))
-        if !note.isEmpty, let w = desktopPicture, !w.path.hasPrefix(yourFolder.path + "/"), !note.contains(w.path) { s.on[.wallpaper] = nil }   // you have chosen another one in System Settings since
+        // you have chosen another one in System Settings since. One that a theme has made is not yours: this Space only still has it from before, see `ours` in shared/theme.zsh
+        if !note.isEmpty, let w = desktopPicture, !w.path.hasPrefix(yourFolder.path + "/"), !note.contains(w.path), w.path.range(of: #"/Library/Application Support/.+/[a-z]+-[0-9a-f]{32}\.heic$"#, options: .regularExpression) == nil { s.on[.wallpaper] = nil }
         s.look = themes.first { !$0.look.isEmpty }?.look ?? ""
         for t in themes where !t.widgetsID.isEmpty { CFPreferencesAppSynchronize(t.widgetsID as CFString); s.hidden[t.id] = Set(CFPreferencesCopyAppValue("hidden" as CFString, t.widgetsID as CFString) as? [String] ?? []) }
         for f in await run("shared/fonts.zsh").said.split(separator: "\n").map({ $0.split(separator: "\t", omittingEmptySubsequences: false).map(String.init) }) where f.count == 3 {
@@ -255,31 +275,20 @@ func copy(_ file: URL, into folder: URL) throws -> URL {
     private func draw(_ id: String) {   // a theme that is new here, or has changed: its widgets and folder icons can only be shown once they are drawn
         queue { [self] in
             busy = "Drawing \(theme(id)?.title ?? id)…"
-            let r = await run("themes/\(id)/macbook/theme", ["build"]) { self.busy = $0 }
+            let r = await run("themes/\(id)/macbook/theme", ["build"], calm: true) { self.busy = $0 }
             if !r.ok { trouble = r.said }
             await refresh(); busy = nil
         }
     }
-    /// Asks for what macOS wants to know first, and then puts everything on that has been picked.
+    /// Puts everything on that has been picked. macOS asks for the password itself when it is needed, and that is only once, see shared/password.zsh.
     func putOn() {
         let list = steps(now, pick, again: again); guard !list.isEmpty else { return }
-        if list.contains(where: \.apps) {
-            guard Model.mayChangeApps() else { ask = .permission; return }
-            let theirs = Model.theirs(only: pick.on[.apps] == nil); guard theirs.isEmpty else { ask = .password(theirs); return }
-        }
-        go(list, password: nil)
-    }
-    func putOn(password: String?) { ask = nil; go(steps(now, pick, again: again), password: password) }
-    func again(_ p: Part) { again.insert(p); putOn() }
-    func skipApps() { ask = nil; pick.take(.apps, from: now); again.remove(.apps); putOn() }
-    /// Back from System Settings.
-    func cameBack() { if case .permission = ask, Model.mayChangeApps() { ask = nil; putOn() } else if busy == nil, loaded { Task { await refresh() } } }
-    private func go(_ list: [Step], password: String?) {
+        guard !list.contains(where: \.apps) || Model.mayChangeApps() else { asking = true; return }
         let want = pick; trouble = nil; done = false; changing = true; busy = "Starting…"
         queue { [self] in
             var ok = true, said = ""
             for s in list {
-                let r = await run(s.script, s.args, password: s.apps ? password : nil) { self.busy = $0 }
+                let r = await run(s.script, s.args) { self.busy = $0 }
                 ok = ok && r.ok; said += r.said
             }
             again = []; await refresh(); busy = nil; changing = false
@@ -287,24 +296,36 @@ func copy(_ file: URL, into folder: URL) throws -> URL {
             if ok, Part.allCases.allSatisfy({ want.same($0, as: now) }) { done = true; Task { try? await Task.sleep(for: .seconds(4)); done = false } } else { trouble = said }
         }
     }
-
-    // MARK: what macOS wants to know before app icons can change
-    private static func apps() -> [(url: URL, mine: Bool)] {
-        ((try? files.contentsOfDirectory(at: URL(fileURLWithPath: "/Applications"), includingPropertiesForKeys: nil)) ?? []).filter { $0.pathExtension == "app" }.compactMap { u in
-            guard let a = try? files.attributesOfItem(atPath: u.path), a[.type] as? FileAttributeType == .typeDirectory, let owner = a[.ownerAccountID] as? Int else { return nil }
-            return (u, owner == Int(getuid()))
+    func again(_ p: Part) { again.insert(p); putOn() }
+    func skipApps() { asking = false; pick.take(.apps, from: now); again.remove(.apps); putOn() }
+    /// Back from System Settings.
+    func cameBack() { if asking, Model.mayChangeApps() { asking = false; putOn() } else if busy == nil, loaded { Task { await refresh() } } }
+    /// Gets what is new on GitHub. At the end of it this app quits, and the new one opens.
+    func update() {
+        trouble = nil; changing = true; busy = "Getting the update…"
+        queue { [self] in let r = await run("shared/update.zsh", ["get", version]) { self.busy = $0 }; if !r.ok { trouble = r.said }; busy = nil; changing = false }
+    }
+    /// Puts everything back as it was, and then takes itself away. Your pictures in Pictures > Themes stay.
+    func leave() {
+        trouble = nil; changing = true; busy = "Putting everything back…"
+        queue { [self] in
+            let parts = Part.allCases.filter { files.fileExists(atPath: state.appending(path: "on/\($0.rawValue)").path) }.map(\.rawValue), r = parts.isEmpty ? (ok: true, said: "") : await run("uninstall", parts) { self.busy = $0 }
+            await refresh(); busy = nil; changing = false; guard r.ok, now.on.isEmpty else { trouble = r.said; return }
+            _ = await run("shared/password.zsh", ["off"])
+            for u in (kit == nil ? [] : [repo]) + [Bundle.main.bundleURL] { try? files.trashItem(at: u, resultingItemURL: nil) }
+            UserDefaults.standard.removePersistentDomain(forName: Bundle.main.bundleIdentifier!); NSApp.terminate(nil)
         }
     }
+
+    // MARK: what macOS wants to know before app icons can change
     /// The only way to find out is to try: a folder goes into one of your apps and out again.
     private static func mayChangeApps() -> Bool {
-        guard let one = apps().first(where: \.mine)?.url.appending(path: ".probe") else { return true }
+        let yours = ((try? files.contentsOfDirectory(at: URL(fileURLWithPath: "/Applications"), includingPropertiesForKeys: nil)) ?? []).first { u in
+            guard u.pathExtension == "app", u.lastPathComponent != "Themes.app", let a = try? files.attributesOfItem(atPath: u.path) else { return false }   // this one it may always change
+            return a[.type] as? FileAttributeType == .typeDirectory && a[.ownerAccountID] as? Int == Int(getuid())
+        }
+        guard let one = yours?.appending(path: ".probe") else { return true }
         try? files.removeItem(at: one)
         do { try files.createDirectory(at: one, withIntermediateDirectories: false); try files.removeItem(at: one); return true } catch { return false }
     }
-    /// Apps from the App Store and from installers. Only an administrator may change them.
-    private static func theirs(only ours: Bool) -> [String] {
-        let list = Set(text(state.appending(path: "icons.txt")).split(separator: "\n").map(String.init))
-        return apps().filter { !$0.mine && (!ours || list.contains($0.url.path)) }.map { $0.url.deletingPathExtension().lastPathComponent }.sorted()
-    }
-    static func right(_ password: String) async -> Bool { await run("/usr/bin/sudo", ["-k", "-S", "-v", "-p", ""], password: password).ok }
 }

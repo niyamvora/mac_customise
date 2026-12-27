@@ -15,7 +15,7 @@ if (( $# && ! $themes[(Ie)$1] )); then
     elif (( ! $#has )); then echo "Which one? Type one of these after the command, or nothing for the Themes app: $themes"; exit 2; fi
   done
 fi
-if ! xcrun --find swiftc &>/dev/null; then
+if [[ ! -e ../shared/ready ]] && ! xcrun --find swiftc &>/dev/null; then   # a downloaded app brings everything drawn
   xcode-select --install 2>/dev/null
   echo "Apple's command line tools are missing. Click Install in the window that just opened. This goes on by itself once they are there."
   until xcrun --find swiftc &>/dev/null; do sleep 5; done

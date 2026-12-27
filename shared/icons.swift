@@ -94,7 +94,7 @@ struct Job { let target: String, draw: () -> CGImage }
 func jobs(_ kind: String) -> [Job] {
     if kind == "apps" {   // every app there is: drawn as listed, or its own icon on a light sign
         let listed = Dictionary(uniqueKeysWithValues: apps.map { ($0[0], $0) })
-        return ((try? fm.contentsOfDirectory(atPath: "/Applications")) ?? []).filter { $0.hasSuffix(".app") }.map { file in
+        return ((try? fm.contentsOfDirectory(atPath: "/Applications")) ?? []).filter { $0.hasSuffix(".app") && $0 != "Themes.app" }.map { file in   // ours looks the same with every theme
             let name = String(file.dropLast(4)), r = listed[name] ?? [name, pick(["paper", "cream", "sky", "sage", "blush", "grey"], for: name), "app:/Applications/" + file]
             return Job(target: "/Applications/" + file) { appIcon(r[1], r[2]) }
         }
@@ -112,16 +112,35 @@ func jobs(_ kind: String) -> [Job] {
 
 // MARK: commands
 func hasIcon(_ path: String) -> Bool { fm.fileExists(atPath: path + "/Icon\r") }
-/// Mine to change: a real folder (links lead into the sealed system) that I own. With sudo it is the ones that someone else owns.
-func mine(_ path: String) -> Bool {
-    guard let a = try? fm.attributesOfItem(atPath: path), a[.type] as? FileAttributeType == .typeDirectory, let owner = a[.ownerAccountID] as? Int else { return false }
-    return getuid() == 0 ? owner != Int(ProcessInfo.processInfo.environment["SUDO_UID"] ?? "") : owner == Int(getuid())
+/// Is it mine? nil = nobody can change it, because it is no real folder: links lead into the sealed system.
+func mine(_ path: String) -> Bool? {
+    guard let a = try? fm.attributesOfItem(atPath: path), a[.type] as? FileAttributeType == .typeDirectory, let owner = a[.ownerAccountID] as? Int else { return nil }
+    return owner == Int(getuid())
+}
+/// Changes the icon of apps that belong to the administrator, see helper.swift. Only there once you have typed your password.
+let helper = "/Library/PrivilegedHelperTools/local.mac-customise.icons", helps = fm.isExecutableFile(atPath: helper)
+func may(_ path: String) -> Bool { mine(path) ?? false || mine(path) == false && helps && path.hasPrefix("/Applications/") }
+/// Gives an app or a folder this icon, or takes the one off that it has.
+func set(_ icon: CGImage?, on path: String) -> Bool {
+    let icon = icon.map { NSImage(cgImage: $0, size: NSSize(width: 1024, height: 1024)) }
+    if mine(path) == true { return NSWorkspace.shared.setIcon(icon, forFile: path) }
+    var said = Data(((path as NSString).lastPathComponent + "\n").utf8)
+    if let icon {   // macOS puts it on a folder of ours first, in all its sizes, and the helper only copies that
+        let d = fm.temporaryDirectory.appending(path: "icon-\(getpid())"); defer { try? fm.removeItem(at: d) }
+        guard (try? fm.createDirectory(at: d, withIntermediateDirectories: true)) != nil, NSWorkspace.shared.setIcon(icon, forFile: d.path), let made = try? Data(contentsOf: d.appending(path: "Icon\r/..namedfork/rsrc")), !made.isEmpty else { return false }
+        said += made
+    }
+    let p = Process(), to = Pipe(); p.executableURL = URL(fileURLWithPath: "/usr/bin/env"); p.arguments = ["sudo", "-n", helper]; p.standardInput = to; p.standardError = FileHandle.nullDevice
+    guard (try? p.run()) != nil else { return false }
+    try? to.fileHandleForWriting.write(contentsOf: said); try? to.fileHandleForWriting.close()
+    p.waitUntilExit(); return p.terminationStatus == 0
 }
 func png(_ i: CGImage) -> Data { NSBitmapImageRep(cgImage: i).representation(using: .png, properties: [:])! }
 func short(_ paths: [String]) -> String { paths.map { (($0 as NSString).lastPathComponent as NSString).deletingPathExtension }.sorted().joined(separator: ", ") }
 
 @main enum Icons {
     static func main() throws {
+        signal(SIGPIPE, SIG_IGN)   // sudo may end before it has read an icon
         let a = Array(CommandLine.arguments.dropFirst())
         switch a.first {
         case "build":
@@ -145,16 +164,16 @@ func short(_ paths: [String]) -> String { paths.map { (($0 as NSString).lastPath
             print("android: \(list.count - 3) icons")
         case "apply" where a.count == 3:   // the record lists what carries one of our icons, a path on each line
             var ours = record(a[2]), kept: [String] = [], refused: [String] = [], done = 0
-            for j in jobs(a[1]) where mine(j.target) {
+            for j in jobs(a[1]) where may(j.target) {
                 if hasIcon(j.target), !ours.contains(j.target) { kept.append(j.target); continue }   // somebody chose that icon
-                if NSWorkspace.shared.setIcon(NSImage(cgImage: j.draw(), size: NSSize(width: 1024, height: 1024)), forFile: j.target) { ours.insert(j.target); done += 1 } else { refused.append(j.target) }
+                if set(j.draw(), on: j.target) { ours.insert(j.target); done += 1 } else { refused.append(j.target) }
             }
             try save(ours, a[2])
             print("\(a[1]): \(done) icons on" + (kept.isEmpty ? "" : ". Left alone, because they had an icon of their own: \(short(kept))") + (refused.isEmpty ? "" : ". macOS refused: \(short(refused))"))
         case "revert" where a.count == 3:
             var ours = record(a[2]), refused: [String] = []
             for p in ours where p.hasSuffix(".app") == (a[1] == "apps") {
-                if !fm.fileExists(atPath: p) { ours.remove(p) } else if mine(p) { if NSWorkspace.shared.setIcon(nil, forFile: p) { ours.remove(p) } else { refused.append(p) } }
+                if !fm.fileExists(atPath: p) { ours.remove(p) } else if may(p) { if set(nil, on: p) { ours.remove(p) } else { refused.append(p) } }
             }
             try save(ours, a[2])
             print("\(a[1]): icons off" + (refused.isEmpty ? "" : ". macOS refused: \(short(refused))"))

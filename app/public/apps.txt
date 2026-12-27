@@ -1,0 +1,60 @@
+# The apps that have a sign of their own in the download, see ../dmg. The columns are those of ../../shared/apps.txt.
+# Symbols only from ../../shared/glyphs, or letters: Apple's own symbols may not be used in the icon of an app.
+# Rows with a can label are stocked in Kamakura's vending machine: the first 18 that a Mac has, in this order.
+Google Chrome        | yellow | googlechrome             | Chrome
+Firefox              | red    | firefoxbrowser           | Firefox
+WhatsApp             | green  | whatsapp                 | WhatsApp
+Telegram             | sky    | telegram                 | Telegram
+Slack                | paper  | slack                    | Slack
+Discord              | blue   | discord                  | Discord
+Microsoft Teams      | night  | microsoftteams           | Teams
+ChatGPT              | cream  | openai                   | ChatGPT
+Claude               | brick  | claude                   | Claude
+Notion               | paper  | notion                   | Notion
+Visual Studio Code   | blue   | visualstudiocode         | VS Code
+Xcode                | night  | xcode                    | Xcode
+Spotify              | green  | spotify                  | Spotify
+Microsoft Word       | blue   | microsoftword            | Word
+Microsoft Excel      | forest | microsoftexcel           | Excel
+1Password            | blue   | 1password                | 1Password
+VLC                  | yellow | vlcmediaplayer           | VLC
+# Apple's own can't have a sign, but a can
+Safari               | sky    | ph-globe-hemisphere-east | Safari
+Mail                 | blue   | ph-envelope              | Mail
+Messages             | green  | ph-chat-circle-dots      | Messages
+Calendar             | red    | ph-calendar-dots         | Calendar
+Notes                | yellow | ph-note                  | Notes
+Photos               | blush  | ph-flower                | Photos
+Music                | brick  | ph-vinyl-record          | Music
+Maps                 | sage   | ph-map-trifold           | Maps
+Preview              | cream  | ph-aperture              | Preview
+Terminal             | ink    | text:>_                  | Terminal
+System Settings      | grey   | ph-gear-six              | Settings
+# --- icon only, not in the machine
+1Password for Safari | sky    | 1password
+Android Studio       | sage   | androidstudio
+AnyDesk              | red    | anydesk
+Audacity             | night  | audacity
+Canva                | sky    | canva
+DBeaver              | brick  | dbeaver
+GitHub Desktop       | ink    | github
+Google Docs          | blue   | googledocs
+Google Drive         | cream  | googledrive
+Google Sheets        | green  | googlesheets
+Google Slides        | yellow | googleslides
+KakaoTalk            | yellow | kakaotalk
+LINE                 | green  | line
+LocalSend            | sage   | localsend
+MEGAsync             | red    | mega
+Messenger            | blue   | messenger
+Microsoft Outlook    | blue   | microsoftoutlook
+OBS                  | ink    | obsstudio
+OneDrive             | sky    | microsoftonedrive
+Perplexity           | forest | perplexity
+qbittorrent          | blue   | qbittorrent
+RustDesk             | grey   | rustdesk
+Signal               | blue   | signal
+Surfshark            | sky    | surfshark
+Telegram Desktop     | sky    | telegram
+Telegram Lite        | sky    | telegram
+Zalo                 | paper  | zalo

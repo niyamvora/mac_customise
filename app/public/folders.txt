@@ -1,0 +1,14 @@
+# The folders in the download, see ../dmg: those that every Mac has, and a few that many people make. The columns are those of ../../shared/folders.txt.
+# Only folders that every Mac has get a door in Kamakura's vending machine.
+~/Downloads    | sky     | ph-cloud-arrow-down | Downloads
+~/Documents    | green   | ph-note             | Documents
+~/Desktop      | yellow  | ph-monitor-play     | Desktop
+~/Pictures     | blush   | ph-camera           | Pictures
+~/Movies       | night   | ph-film-strip       | Movies
+~/Music        | stripes | ph-vinyl-record     | Music
+~/Applications | brick   | ph-squares-four     |
+~/Public       | sage    | ph-users-three      |
+~/Code         | yellow  | text:</>            |
+~/Developer    | night   | text:{}             |
+~/Projects     | green   | ph-rocket-launch    |
+~/Desktop/*    | *       | *                   |

@@ -1,0 +1,54 @@
+#!/bin/zsh
+# Makes build/Themes.dmg, the Themes app as a download: open it, drag Themes into Applications, and that is all. The themes are inside, and everything is drawn already,
+# so the other Mac needs neither this folder nor Apple's tools. It is made from a clean copy of what is committed, in a home of its own and with the lists in public/.
+# So nothing of this Mac gets into it, and nothing in here changes.
+#   dmg          takes about a minute
+#   dmg app      only the app, as build/Themes.app. For shared/check.zsh
+# It is signed with your Developer ID, if this Mac has one. macOS still warns before it opens, until Apple has looked it over. That takes a few minutes more:
+#   xcrun notarytool store-credentials themes        once. It asks for your Apple account
+#   NOTARY="--keychain-profile themes" dmg
+cd "${0:A:h:h}"; set -e
+[[ -z $(git status --porcelain) ]] || { echo "Commit first. The download is made from what is committed, and these files are not:"; git status --short; exit 1 }
+out=$PWD/app/build commit=$(git rev-parse --short HEAD) work=$(mktemp -d); trap 'rm -rf "${work:?}"' EXIT
+who=$(security find-identity -v -p codesigning | sed -n 's/.*"\(Developer ID Application: .*\)"$/\1/p' | head -1)
+{ git ls-files -z; for c in themes/*/macbook/build/clips(N); do print -rn -- $c$'\0'; done } | tar --null -T - -cf - | tar -xf - -C $work   # with their dates, so that finished tram clips count as finished
+
+cd $work; app=$work/app/build/Themes.app k=$work/app/build/Themes.app/Contents/Resources/kit chips="arm64 x86_64"
+cp app/public/*.txt shared/; rm -rf themes/*/icons/mac
+(
+  export HOME=$work/home CFFIXED_USER_HOME=$work/home CHIPS=$chips; mkdir -p ~/{Desktop,Documents,Downloads,Movies,Music,Pictures}   # the folders that every Mac has
+  pids=(); for t in themes/*/icons/look.swift(:h:h); do $t/macbook/theme build & pids+=($!); done; app/make bundle & pids+=($!)
+  for p in $pids; do wait $p; done
+)
+eval "$(sed -n '/^compile() {/,/^}/p' shared/theme.zsh)"; mkdir shared/build; CHIPS=$chips needs=14 chip= compile shared/build/helper shared/helper.swift
+
+# what the app brings along, see `unpack` in model.swift: only what runs, and what the app shows
+for key in Repo Commit; do plutil -remove $key $app/Contents/Info.plist; done
+mkdir -p $k/shared/{build,glyphs} $k/themes/yours/macbook/build
+cp install uninstall $k/; cp -R shared/{theme,code,fonts,password,update}.zsh shared/*.(txt|ttf) shared/licenses $k/shared/; cp shared/build/helper $k/shared/build/
+for s in $(grep -hv '^#' shared/{apps,folders}.txt | cut -d'|' -f3); do [[ $s == (text:*|\*) ]] || cp shared/glyphs/$s.svg $k/shared/glyphs/; done   # one of Apple's symbols in the lists stops it here
+for s in $(grep -oh '"[a-z-]*"' themes/*/icons/look.swift | tr -d '"'); do [[ ! -f shared/glyphs/$s.svg ]] || cp shared/glyphs/$s.svg $k/shared/glyphs/; done
+only=(theme 'vscode/***' build/{wallpaper-bin,icons-bin,wallpaper.heic,.drawn,'paintings/*','icons/folders/*','preview/*','*.app/***','*.vsix','*.terminal'})
+rsync -am --exclude='*machine*.png' --include='*/' --include='/*/icons/mac/*.png' '--include=/*/macbook/'${^only} --exclude='*' themes/ $k/themes/
+cp $k/themes/kamkhoi/macbook/build/wallpaper-bin $k/themes/yours/macbook/build/
+for a in Safari /System/Applications/{,Utilities/}*.app(:t:r); do rm -f $k/themes/*/icons/mac/$a.png(N); done   # macOS doesn't let these change, so the app doesn't show a sign for them
+print -r -- "$(plutil -extract CFBundleShortVersionString raw $app/Contents/Info.plist) $commit" > $k/shared/ready
+
+# signed from the inside out. An app may do what its Info.plist gives a reason for
+sign() { codesign --force --options runtime ${who:+--timestamp} --sign "${who:--}" $@ 2>/dev/null || { echo "could not sign ${@[-1]}"; exit 1 } }
+xattr -cr $app
+for f in $k/shared/build/helper $k/themes/*/macbook/build/*-bin; do sign $f; done
+for a in $k/themes/*/macbook/build/*.app $app; do
+  rights='<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict>'
+  for why right in NSAppleEvents automation.apple-events NSLocation personal-information.location; do ! grep -q $why $a/Contents/Info.plist || rights+="<key>com.apple.security.$right</key><true/>"; done
+  print -r -- "$rights</dict></plist>" > $work/rights.plist; sign --entitlements $work/rights.plist $a
+done
+codesign --verify --deep --strict $app
+mkdir -p $out; if [[ $1 == app ]]; then rm -rf $out/Themes.app; mv $app $out/; exit; fi
+
+mkdir $work/dmg; mv $app $work/dmg/; ln -s /Applications $work/dmg/Applications
+hdiutil create -quiet -ov -volname Themes -srcfolder $work/dmg -fs APFS -format ULFO $out/Themes.dmg
+[[ -z $who ]] || codesign --timestamp --sign $who $out/Themes.dmg
+[[ -z $NOTARY ]] || { xcrun notarytool submit $out/Themes.dmg ${=NOTARY} --wait; xcrun stapler staple $out/Themes.dmg }
+echo "$out/Themes.dmg is ready, $(( $(stat -f %z $out/Themes.dmg) / 1000000 )) MB, signed by ${who:-nobody}."
+[[ -n $NOTARY ]] || echo "Apple has not looked it over yet, so another Mac warns before it opens. The first lines of this script say how to change that."
