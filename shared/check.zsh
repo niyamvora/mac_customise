@@ -1,9 +1,11 @@
 #!/bin/zsh
 # Installs, switches and removes themes in a pretend home with pretend apps, and looks at the result.
-# macOS itself keeps it from writing to your real home and apps. Takes about a minute.
+# macOS itself keeps it from writing to your real home and apps. Takes about a minute, and one more the first time.
 # usage: shared/check.zsh [fresh] [switch] [mix] [yours] [app] [copy] [refused]        no name = all of them, side by side
 (( $# )) || set -- fresh switch mix yours app copy refused
 if [[ -z $CHECK ]]; then
+  # Kamakura's 4K tram clips once for all: made in every scenario at the same time they take many minutes and most of the memory
+  (cd ${0:A:h:h}/themes/kamakura/macbook && mkdir -p build && eval "$(sed -n '/^clips() {/,/^}/p' theme)" && clips) || { echo "the tram clips could not be made"; exit 1 }
   pids=() bad=0
   for s in $@; do CHECK=$(mktemp -d) sandbox-exec -p "(version 1)(allow default)(deny file-write* (subpath \"$HOME\") (subpath \"/Applications\"))" ${0:A} $s & pids+=($!); done
   for p in $pids; do wait $p || bad=1; done
