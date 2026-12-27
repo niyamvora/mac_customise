@@ -80,6 +80,15 @@ struct Battery {
         return nil
     }
 }
+/// macOS says when the battery or the plug changes, so that nothing has to look every few seconds.
+final class Power: ObservableObject {
+    @Published var battery = Battery.read()
+    func start() {
+        let me = Unmanaged.passUnretained(self).toOpaque()   // lives as long as the app
+        let changed = IOPSNotificationCreateRunLoopSource({ Unmanaged<Power>.fromOpaque($0!).takeUnretainedValue().battery = Battery.read() }, me).takeRetainedValue()
+        CFRunLoopAddSource(CFRunLoopGetMain(), changed, .commonModes)
+    }
+}
 
 struct BatteryTram: View {
     let m: Moment, b: Battery
@@ -265,16 +274,32 @@ final class NowPlaying: ObservableObject {
 struct BarberPole: View {
     let turning: Bool
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 12, paused: !turning)) { t in
+        Group { if turning { Moving() } else { Stripes().frame(height: 52, alignment: .bottom) } }
+            .frame(width: 20, height: 52).clipShape(RoundedRectangle(cornerRadius: 6)).overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(ink, lineWidth: 2.5))
+    }
+    /// The 52 points that show, and above them the 48 after which they repeat.
+    private struct Stripes: View {
+        var body: some View {
             Canvas { c, z in
-                let shift = turning ? t.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 2) / 2 * 48 : 0
-                for (i, color) in (0..<12).map({ ($0, [Color(0xCF4A3C), paper, Color(0x3F62A6), paper][$0 % 4]) }) {
-                    let y = CGFloat(i) * 12 - 48 + shift
+                for i in 0..<11 {
+                    let y = CGFloat(i) * 12 - 24
                     var p = Path(); p.addLines([CGPoint(x: 0, y: y + 14), CGPoint(x: z.width, y: y), CGPoint(x: z.width, y: y + 12), CGPoint(x: 0, y: y + 26)]); p.closeSubpath()
-                    c.fill(p, with: .color(color))
+                    c.fill(p, with: .color([Color(0x3F62A6), paper, Color(0xCF4A3C), paper][i % 4]))
                 }
-            }
-        }.frame(width: 20, height: 52).clipShape(RoundedRectangle(cornerRadius: 6)).overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(ink, lineWidth: 2.5))
+            }.frame(width: 20, height: 100)
+        }
+    }
+    /// macOS moves the finished stripes by itself. Drawn again for each step, they took 40 times as much power as all the other signs together.
+    private struct Moving: NSViewRepresentable {
+        final class Glass: NSView { override func hitTest(_ p: NSPoint) -> NSView? { nil } }   // a click is for the button around it
+        func makeNSView(context: Context) -> Glass {
+            let v = Glass(), l = CALayer(), all = ImageRenderer(content: Stripes()), down = CABasicAnimation(keyPath: "transform.translation.y")
+            v.wantsLayer = true; v.clipsToBounds = true; v.layer!.addSublayer(l)
+            all.scale = 2; l.contents = all.cgImage; l.frame = CGRect(x: 0, y: 0, width: 20, height: 100)
+            down.toValue = -48; down.duration = 2; down.repeatCount = .infinity; down.preferredFrameRateRange = CAFrameRateRange(minimum: 8, maximum: 15, preferred: 12)
+            l.add(down, forKey: nil); return v
+        }
+        func updateNSView(_ v: Glass, context: Context) {}
     }
 }
 
@@ -675,7 +700,7 @@ final class Wallpaper: Backdrop {
 
 final class App: NSObject, NSApplicationDelegate {
     var panels: [(name: String, label: String, panel: NSPanel, home: () -> NSPoint)] = [], hotspots: [(panel: NSPanel, art: NSRect)] = []
-    let sky = Sky(), wallpaper = Wallpaper(), weather = Weather(), music = NowPlaying(), stock = loadStock(Bundle.main.resourceURL!)
+    let sky = Sky(), wallpaper = Wallpaper(), weather = Weather(), music = NowPlaying(), power = Power(), stock = loadStock(Bundle.main.resourceURL!)
     lazy var tram = Tram(on: wallpaper)
     var machine: MachinePanel?
     var screen: NSScreen { NSScreen.screens.first ?? NSScreen.main! }
@@ -743,12 +768,13 @@ final class App: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ n: Notification) {
         add("clock", Live(sky: sky) { StationSign(m: $0) })
         add("calendar", Live(sky: sky) { MonthCard(m: $0) })
-        if Battery.read() != nil { add("tram", Live(sky: sky, every: 10) { BatteryTram(m: $0, b: Battery.read() ?? Battery()) }) }
+        struct LiveBattery: View { @ObservedObject var p: Power; let sky: Sky; var body: some View { let b = p.battery ?? Battery(); Live(sky: sky) { BatteryTram(m: $0, b: b) } } }
+        if power.battery != nil { add("tram", LiveBattery(p: power, sky: sky)); power.start() }
         struct LiveWeather: View { @ObservedObject var w: Weather; let sky: Sky; var body: some View { Live(sky: sky) { WeatherSign(m: $0, f: w.forecast, note: w.note, tap: w.tapped, flip: sky.flip) } } }
         struct LivePlaying: View { @ObservedObject var p: NowPlaying; let sky: Sky; var body: some View { Live(sky: sky) { PlayingSign(m: $0, title: p.title, artist: p.artist, playing: p.playing, turning: p.playing && p.visible, tap: p.toggle) } } }
         add("weather", LiveWeather(w: weather, sky: sky))
         add("vending", Live(sky: sky) { [unowned self] in VendingSign(m: $0, cans: stock.cans, tap: showMachine) })
-        struct LiveTimetable: View { @ObservedObject var t: Tram; let sky: Sky; var body: some View { Live(sky: sky, every: 10) { Timetable(m: $0, place: t.place, alarm: t.alarm, dial: t.dial, call: t.call, turn: t.turn, toggle: t.toggle, dismiss: t.dismiss) } } }
+        struct LiveTimetable: View { @ObservedObject var t: Tram; let sky: Sky; var body: some View { Live(sky: sky, every: t.alarm == nil ? 60 : 10) { Timetable(m: $0, place: t.place, alarm: t.alarm, dial: t.dial, call: t.call, turn: t.turn, toggle: t.toggle, dismiss: t.dismiss) } } }
         let table = add("timetable", LiveTimetable(t: tram, sky: sky)), sign = add("playing", LivePlaying(p: music, sky: sky))
         music.changed = { [unowned self] in refresh() }
         NotificationCenter.default.addObserver(forName: NSWindow.didChangeOcclusionStateNotification, object: sign, queue: .main) { [unowned self] _ in music.visible = sign.occlusionState.contains(.visible) }

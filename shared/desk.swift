@@ -56,8 +56,14 @@ extension URL { var isYours: Bool { path.hasPrefix(yourFolder.path + "/") } }
 
 /// The painting on show. Follows the schedule; `flip` steps ahead, first through the paintings of the wallpaper that is on and then through your own pictures. The next scheduled change puts it back.
 final class Sky: ObservableObject {
-    @Published private(set) var pick: Stop?   // nil = on schedule
+    @Published private(set) var pick: Stop? {   // nil = on schedule. Then macOS changes the wallpaper by itself, and nothing here has to look at the clock
+        didSet {
+            guard (pick == nil) != (timer == nil) else { return }
+            timer?.invalidate(); timer = pick == nil ? nil : .scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in self?.tick() }; timer?.tolerance = 10
+        }
+    }
     var paint: (URL, Bool) -> Void = { _, _ in }   // picture to show, true = back on schedule
+    private var timer: Timer?
     private let store = UserDefaults.standard
     /// Is one of your own pictures on show?
     var yours: Bool { pick?.file.isYours ?? (wall?.theme == "yours") }
@@ -77,7 +83,7 @@ final class Sky: ObservableObject {
     func start() {
         let kept = store.string(forKey: "pick"); pick = all.first { $0.file.path == kept }
         if kept != nil, pick == nil { set(nil) }   // that picture is gone
-        tick(); Timer.scheduledTimer(withTimeInterval: 15, repeats: true) { [weak self] _ in self?.tick() }.tolerance = 5
+        tick()
     }
     private func tick() { if pick != nil, Date() >= store.object(forKey: "until") as? Date ?? .distantPast { set(nil) } }
     func flip() { set(Sky.next(pick, all, minute)) }
