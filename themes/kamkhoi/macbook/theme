@@ -2,7 +2,8 @@
 # theme build | on [part] | off [part]          the shared part is in ../../../shared/theme.zsh
 cd "${0:A:h}"
 title=Kamkhoi needs=14
-parts=(wallpaper folders widgets apps)
+about="A malamute at home and in town"
+parts=(wallpaper folders widgets apps code)
 data=~/Library/"Application Support"/Kamkhoi
 app=~/Applications/Kamkhoi.app id=local.kamkhoi.widgets
 
@@ -13,13 +14,12 @@ paintings=(6:00=../pics/morning.png@60,0,2328 11:00=../pics/general.png@180,0,23
 
 build() {
   local r=build/Kamkhoi.app/Contents/Resources/pup pids=() p
-  rm -rf build/Kamkhoi.app; mkdir -p $r build/paintings
+  rm -rf build/Kamkhoi.app; mkdir -p $r
   pictures; widgets
   for p in $pids; do wait $p; done   # any failure stops the build
-  pids=(); for p in $paintings; do build/wallpaper-bin still build/paintings/${${p%@*}:t:r}.heic ${p#*=} & pids+=($!); done   # each one on its own, for the sign on the desktop
-  for p in $pids; do wait $p; done
+  stills
   sips -Z 414 build/icons/pup/*.png --out $r >/dev/null
-  bundle
+  bundle; vsix
 }
 
 source ../../../shared/theme.zsh

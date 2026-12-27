@@ -23,8 +23,8 @@ It lists what is on and asks what should go: app icons, folder icons, wallpaper,
 
 | Theme | What you get | Needs |
 |---|---|---|
-| **Kamkhoi** | A malamute at home and in town: four paintings that change at 6:00, 11:00, 17:15 and 21:00, a pup in every folder, ears and paws on every app, and a sign on the desktop that switches the paintings | macOS 14 or newer (only tried on macOS 26) |
-| **Kamakura** | A level crossing by the sea: a wallpaper that follows the clock, desktop widgets, a tram that rolls in as an alarm, a vending machine that opens apps and folders, folder and app icons, VS Code and Terminal colours | macOS 26 and an Apple chip |
+| **Kamkhoi** | A malamute at home and in town: four paintings that change at 6:00, 11:00, 17:15 and 21:00, a pup in every folder, ears and paws on every app, a sign on the desktop that switches the paintings, and VS Code colours and file icons for night and day | macOS 14 or newer (only tried on macOS 26) |
+| **Kamakura** | A level crossing by the sea: a wallpaper that follows the clock, desktop widgets, a tram that rolls in as an alarm, a vending machine that opens apps and folders, folder and app icons, VS Code colours and file icons, Terminal colours | macOS 26 and an Apple chip |
 
 Good to know:
 
@@ -34,7 +34,8 @@ Good to know:
 - macOS only changes the wallpaper of the desktop in front. If you use several, go to each one and run `~/mac_customise/themes/kamkhoi/macbook/theme on wallpaper`. Widgets show on one desktop only.
 - When an app updates, it may get its old icon back. Run the install line again.
 - Icons you chose yourself stay as they are. Apple's own apps, such as Safari, can't be changed. Folders inside other folders stay plain, apart from the ones listed in `shared/folders.txt`.
-- VS Code keeps Kamakura's colours when you switch to Kamkhoi, which has none of its own. Pick them in `uninstall` to take them off.
+- VS Code changes with the theme and starts with the dark colours. For the light ones, press Cmd+K, then Cmd+T, and pick Kamkhoi Day or Tanaka Day (Kamakura's). Your fonts stay as they are.
+- Folders on the Desktop are plain again after a restart? Google Drive seems to do that when it backs up your Desktop. Run `~/mac_customise/themes/kamkhoi/macbook/theme on folders`, or the same with `kamakura`.
 - Finder and the Dock restart once at the end, so don't install or uninstall while Finder is copying files.
 
 ## What is where
@@ -42,8 +43,8 @@ Good to know:
 | Folder | What is in it |
 |---|---|
 | `install`, `uninstall` | Put a theme on, take it off again |
-| `shared` | What all themes use: the lists of apps and folders, the symbols, the drawing and wallpaper programs, the code behind desktop widgets, and `check.zsh`, which tries every install step in a pretend home |
-| `themes/kamkhoi` | Paintings, icon design, and 50 finished app icons in `icons/mac` |
+| `shared` | What all themes use: the lists of apps and folders, the symbols, the drawing and wallpaper programs, the code behind desktop widgets, the VS Code file icons and their colour test in `vscode`, and `check.zsh`, which tries every install step in a pretend home |
+| `themes/kamkhoi` | Paintings, icon design, VS Code colours, and 50 finished app icons in `icons/mac` |
 | [`themes/kamakura/macbook`](themes/kamakura/macbook/README.md) | How to use and change Kamakura on the Mac |
 | `themes/kamakura/android` | One app with the icon pack and four widgets: station clock, battery tram, calendar, weather |
 | `themes/kamakura/icons`, `themes/kamakura/pic` | Its finished icons (50 for the Mac, 293 for Android), paintings and tram clips |

@@ -1,34 +1,50 @@
 # What every theme can do. A theme's own `theme` script goes to its folder, sets the names below, and then reads this file.
 #   title       its name
+#   about       what it is, in a few words
 #   needs       the oldest macOS it runs on, and chip=arm64 if it needs an Apple chip
-#   parts       what it switches, in this order. wallpaper, folders, widgets and apps are here; for any other part X it brings on-X and off-X
+#   parts       what it switches, in this order. wallpaper, folders, widgets, apps and code are here; for any other part X it brings on-X and off-X
 #   data        where its files go
 #   app, id     only with widgets: the app that shows them, named like the folder in `data`, and its identifier
 #   paintings   time=file.png@left,top,width (see wallpaper.swift), and blend: minutes in which one turns into the next
-#   build       a function that makes everything in build/, with `pictures` for the wallpaper and the icons
+#   build       a function that makes everything in build/, with `pictures` for the wallpaper and the icons, `stills` for its paintings and `vsix` for VS Code
+#   sources     only if needed: files outside the theme that build/ is also made from
 #   leftovers   only if needed: a function that throws away what its parts keep for the next time
 # An on-X or off-X that could not do it says why and sets stuck=1. One that changes what Finder shows sets stale=1.
 set -e
-shared=../../../shared
-state=~/Library/"Application Support"/mac_customise   # for all themes together: on/X names the theme that part X comes from, icons.txt lists what carries our icons, previous-wallpaper is the one from before
+shared=../../../shared; source $shared/code.zsh
+# For all themes together: on/X names the theme that part X comes from, icons.txt lists what carries our icons, previous-wallpaper is your own from before,
+# and wallpaper is a note about the one that is on, for whichever widgets are on: its theme, its file, and time=picture for each painting
+state=~/Library/"Application Support"/mac_customise
+yours=~/Pictures/Themes   # your own pictures, see themes/yours
 theme=${PWD:h:t}
 (( EUID )) || { echo "Run this without sudo. It asks for your password when it needs it."; exit 1 }
 
 quiet() { "$@" 2> >(grep -v CoreSVG >&2) }   # macOS complains about one of the drawings, which comes out fine
 pictures() {   # in the background: the caller waits for $pids
-  { swiftc -O $shared/wallpaper.swift -o build/wallpaper-bin && build/wallpaper-bin build build/wallpaper.heic $blend $paintings } & pids+=($!)
-  { swiftc -O $shared/icons.swift ../icons/look.swift -o build/icons-bin && quiet build/icons-bin build } & pids+=($!)
+  { [[ build/wallpaper-bin -nt $shared/wallpaper.swift ]] || swiftc -O $shared/wallpaper.swift -o build/wallpaper-bin; build/wallpaper-bin build build/wallpaper.heic $blend $paintings } & pids+=($!)
+  if [[ -f ../icons/look.swift ]]; then { swiftc -O $shared/icons.swift ../icons/look.swift -o build/icons-bin && quiet build/icons-bin build } & pids+=($!); fi
+}
+stills() {   # each painting on its own, named after its picture: for the widgets that switch them, and for the Themes app
+  local p pids=(); rm -rf build/paintings; mkdir -p build/paintings
+  for p in $paintings; do build/wallpaper-bin still build/paintings/${${p%@*}:t:r}.heic ${p#*=} & pids+=($!); done
+  for p in $pids; do wait $p; done
 }
 widgets() { swiftc -O $shared/desk.swift src/widgets.swift -o build/widgets-bin & pids+=($!) }
 bundle() {   # [key=text]…   makes the app from widgets-bin, build/paintings (each one on its own) and what the theme has put in its Resources, and lets it test itself
   local c=build/${app:t}/Contents name=${app:t:r} kv
-  mkdir -p $c/{MacOS,Resources} build/preview; cp build/widgets-bin $c/MacOS/$name; cp -R build/paintings $c/Resources/
+  rm -rf build/preview; mkdir -p $c/{MacOS,Resources} build/preview; cp build/widgets-bin $c/MacOS/$name; cp -R build/paintings $c/Resources/
   plutil -create xml1 $c/Info.plist
-  for kv in CFBundleIdentifier=$id CFBundleName=$name CFBundleExecutable=$name CFBundlePackageType=APPL CFBundleShortVersionString=1.1 $@; do plutil -insert ${kv%%=*} -string ${kv#*=} $c/Info.plist; done
+  for kv in CFBundleIdentifier=$id Theme=$theme CFBundleName=$name CFBundleExecutable=$name CFBundlePackageType=APPL CFBundleShortVersionString=1.1 $@; do plutil -insert ${kv%%=*} -string ${kv#*=} $c/Info.plist; done
   plutil -insert LSUIElement -bool true $c/Info.plist
   codesign --force --sign - -r="designated => identifier \"$id\"" build/${app:t} 2>/dev/null   # a fixed identity rule, so macOS keeps the permissions you grant across rebuilds
   $c/MacOS/$name --check build/preview ${paintings%%=*}
 }
+
+drawn() {   # is everything in build/ newer than what it is made from?
+  local f
+  for f in theme src/**/*(N.) vscode/**/*(N.) ../icons/look.swift(N) ../pic*/*(N.) $sources $shared/*.(swift|txt|ttf)(N) $shared/glyphs/*(N); do [[ $f -ot build/.drawn ]] || return 1; done
+}
+draw() { echo "Drawing $title…"; mkdir -p build; touch build/.begun; build; mv build/.begun build/.drawn }   # what changes meanwhile counts as newer
 
 # Everything that needs you comes first, so that the rest can run on its own.
 password() {   # apply | revert
@@ -37,9 +53,11 @@ password() {   # apply | revert
   local ours=(${(f)"$(cat $state/icons.txt 2>/dev/null)"})
   [[ $1 != revert ]] || theirs=(${theirs:*ours})
   (( $#theirs )) || return 0
-  echo "$#theirs of your apps need your Mac password before their icon can change. Type it once; nothing shows while you do. Control-C goes on without them."
+  local how=()
+  if [[ -n $PASSWORD_ON_STDIN ]]; then how=(-S -p "")   # the Themes app has asked for it
+  else echo "$#theirs of your apps need your Mac password before their icon can change. Type it once; nothing shows while you do. Control-C goes on without them."; fi
   trap : INT   # Control-C ends the question, not everything
-  if sudo -v; then while sleep 50 && kill -0 $$ 2>/dev/null; do sudo -n -v || break; done &>/dev/null &   # keeps it valid until we are done
+  if sudo "${how[@]}" -v; then while sleep 50 && kill -0 $$ 2>/dev/null; do sudo -n -v || break; done &>/dev/null &   # keeps it valid until we are done
   else echo "\nGoing on without it. Those apps stay as they are."; theirs=(); fi
   trap - INT
 }
@@ -57,29 +75,41 @@ allowed() {
   rmdir $app/.probe
 }
 
+note() {   # the file that is on the desktop
+  local p; rm -rf $data/paintings; [[ ! -d build/paintings ]] || cp -R build/paintings $data/
+  { print -rl -- $theme "$1"; for p in $paintings; do p=${p%@*}
+      if [[ -d $data/paintings ]]; then print -r -- "${p%%=*}=$data/paintings/${p:t:r}.heic"; else print -r -- $p; fi; done } > $state/wallpaper
+}
+ours() {   # is it still one of our pictures that is on the desktop? You may have chosen another wallpaper in System Settings since. That one is yours, and nothing writes over it
+  local now=$(build/wallpaper-bin now)
+  [[ -f $state/wallpaper && -n $now ]] && { [[ $now == ($yours|$HOME/Applications)/* ]] || grep -qF -- "$now" $state/wallpaper }   # until December 2026 the signs took their paintings from ~/Applications
+}
 on-wallpaper() {
-  [[ -f $state/on/wallpaper ]] || build/wallpaper-bin now > $state/previous-wallpaper
+  ours || build/wallpaper-bin now > $state/previous-wallpaper
   local new=$data/${data:t:l}-$(md5 -q build/wallpaper.heic).heic   # new pictures need a new name: macOS goes on showing its own copy of a file it knows
-  cp build/wallpaper.heic $new; print -rn -- $new > $data/wallpaper   # Kamakura's widgets read the name from there
+  cp build/wallpaper.heic $new
   rm -f $data/${data:t:l}*.heic(Nom[3,-1])   # keep only this one and the one before
-  if build/wallpaper-bin set $new; then echo "wallpaper: on"; else stuck=1; echo "wallpaper: not changed. Go to your desktop and run: ${PWD}/theme on wallpaper"; fi
+  build/wallpaper-bin set $new || { stuck=1; echo "wallpaper: not changed. Go to your desktop and run: ${PWD}/theme on wallpaper"; return 0 }
+  note $new; echo "wallpaper: on"; moved=1
 }
 off-wallpaper() {
   local old=$(cat $state/previous-wallpaper 2>/dev/null)
   [[ -f $old ]] || old=$(readlink -f /System/Library/CoreServices/DefaultDesktop.heic)   # moved or deleted since, so take the one that macOS came with
-  if build/wallpaper-bin set $old; then echo "wallpaper: off"; else stuck=1; echo "wallpaper: not changed. Go to your desktop and try again"; fi
+  ! ours || build/wallpaper-bin set $old || { stuck=1; echo "wallpaper: not changed. Go to your desktop and try again"; return 0 }
+  rm -f $state/wallpaper; echo "wallpaper: off"; moved=1
 }
 on-folders() { stale=1; quiet build/icons-bin apply folders $state/icons.txt }
 off-folders() { stale=1; quiet build/icons-bin revert folders $state/icons.txt || stuck=1 }
+restart_widgets() { launchctl kickstart -k gui/$UID/$id 2>/dev/null || true }
 stop_widgets() {
   launchctl bootout gui/$UID/$id 2>/dev/null || true
-  # a painting that was picked by hand is a file in the app, so go back to the one that follows the clock
-  ! defaults delete $id pick 2>/dev/null || [[ "$(cat $state/on/wallpaper 2>/dev/null)" != $theme ]] || build/wallpaper-bin set "$(<$data/wallpaper)" ||
-    echo "wallpaper: still the painting you picked. Go to your desktop and run: ${PWD}/theme on wallpaper"
+  # a painting that was picked by hand makes way for the wallpaper that follows the clock
+  defaults delete $id pick 2>/dev/null || return 0
+  ! ours || build/wallpaper-bin set "$(sed -n 2p $state/wallpaper)" || echo "wallpaper: still the painting you picked. Go to your desktop and put the wallpaper on again"
 }
 on-widgets() {   # an app that starts when you log in
   local agent=~/Library/LaunchAgents/$id.plist i
-  stop_widgets
+  stop_widgets; moved=
   mkdir -p ${app:h} ${agent:h}; rm -rf $app; ditto build/${app:t} $app
   plutil -create xml1 $agent
   plutil -insert Label -string $id $agent
@@ -90,7 +120,7 @@ on-widgets() {   # an app that starts when you log in
   for i in 1 2 3 4 5; do launchctl bootstrap gui/$UID $agent 2>/dev/null && break; sleep 1; done
   launchctl print gui/$UID/$id >/dev/null && echo "widgets: on"
 }
-off-widgets() { stop_widgets; rm -rf $app ~/Library/LaunchAgents/$id.plist; echo "widgets: off" }
+off-widgets() { stop_widgets; moved=; rm -rf $app ~/Library/LaunchAgents/$id.plist; echo "widgets: off" }
 app_icons() {
   password $1; stale=1
   quiet build/icons-bin $1 apps $state/icons.txt || [[ $1 == revert ]]   # what macOS did not let go is counted below
@@ -104,6 +134,45 @@ off-apps() {
   local left=$(grep -c '\.app$' $state/icons.txt); (( ! left )) || { stuck=1; echo "apps: $left icons are still on" }
 }
 
+# The folder vscode/ goes into VS Code as an extension. Its package.json has the names of the colour themes, the first one is what you get, and of the file icons
+ext() { plutil -extract $1 raw vscode/package.json }
+looks() { local i; for i in {1..$(ext contributes.themes)}; do ext contributes.themes.$(( i - 1 )).label; done }
+vsix() {
+  local name=$(ext name)
+  rm -rf build/vsix build/$name.vsix; mkdir -p build/vsix; cp -R vscode build/vsix/extension
+  print -r '<?xml version="1.0" encoding="utf-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="json" ContentType="application/json"/><Default Extension="svg" ContentType="image/svg+xml"/><Default Extension="vsixmanifest" ContentType="text/xml"/></Types>' > 'build/vsix/[Content_Types].xml'
+  print -r '<?xml version="1.0" encoding="utf-8"?><PackageManifest Version="2.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011"><Metadata><Identity Language="en-US" Id="'$name'" Version="'$(ext version)'" Publisher="local"/><DisplayName>'$(ext displayName)'</DisplayName><Description>'$(ext description)'</Description></Metadata><Installation><InstallationTarget Id="Microsoft.VisualStudio.Code"/></Installation><Dependencies/><Assets><Asset Type="Microsoft.VisualStudio.Code.Manifest" Path="extension/package.json" Addressable="true"/></Assets></PackageManifest>' > build/vsix/extension.vsixmanifest
+  (cd build/vsix && zip -qr ../$name.vsix .)
+}
+on-code() {
+  [[ -x $code ]] || { stuck=1; echo "code: VS Code not found, skipped"; return 0 }
+  local name=$(ext name) icons=$(ext contributes.iconThemes.0.id) looks=("${(@f)$(looks)}") list=~/.vscode/extensions/extensions.json
+  local have=~/.vscode/extensions/local.$name-$(ext version) old_theme="$(code_get workbench.colorTheme)" old_icons="$(code_get workbench.iconTheme)"
+  [[ -z $old_theme || -n $looks[(re)$old_theme] ]] || print -r -- $old_theme > $data/previous-code-theme
+  [[ -z $old_icons || $old_icons == $icons ]] || print -r -- $old_icons > $data/previous-code-icons
+  if ! { grep -q "\"${have:t}\"" $list && diff -rq vscode/themes $have/themes && diff -rq vscode/icons $have/icons } >/dev/null 2>&1; then
+    [[ ! -f $settings ]] || cp $settings $data/settings.json.backup
+    # an open window keeps the colours it has until they are gone, so they go first. VS Code drops the theme setting meanwhile
+    ! grep -q "\"local.$name-[0-9]" $list 2>/dev/null || { "$code" --uninstall-extension local.$name >/dev/null 2>&1 || true; sleep 3 }
+    "$code" --install-extension build/$name.vsix --force >/dev/null 2>&1; sleep 4
+  fi
+  [[ -n $looks[(re)$old_theme] ]] || old_theme=$looks[1]   # keep the other one if that is what you picked
+  code_set workbench.colorTheme $old_theme; code_set workbench.iconTheme $icons
+  echo "code: $(code_get workbench.colorTheme) + $(code_get workbench.iconTheme). If an open window keeps the old look, run 'Developer: Reload Window' in it"
+}
+off-code() {   # back to what it was: the old value, or no line at all if there was none
+  local key was ours=("${(@f)$(looks)}" "$(ext contributes.iconThemes.0.id)")
+  [[ -f $settings ]] || return 0
+  for key was in workbench.colorTheme $data/previous-code-theme workbench.iconTheme $data/previous-code-icons; do
+    if [[ -s $was ]]; then code_set $key "$(<$was)"; rm $was; elif [[ -n $ours[(re)$(code_get $key)] ]]; then code_drop $key; fi
+  done
+  echo "code: as before"
+}
+code_forget() {
+  local name=$(ext name) have=(~/.vscode/extensions/local.$(ext name)-*(N))
+  (( ! $#have )) || { sleep 2; "$code" --uninstall-extension local.$name >/dev/null 2>&1 || true }   # VS Code needs a moment to leave the colours first
+}
+
 turn() {   # on|off part
   local from=$(cat $state/on/$2 2>/dev/null) stuck=
   if [[ $1 == on ]]; then
@@ -113,43 +182,60 @@ turn() {   # on|off part
   elif [[ $from != $theme ]]; then echo "$2: not on"
   else off-$2; [[ -n $stuck ]] || rm $state/on/$2; fi
 }
-redraw() { [[ -z $stale ]] || { killall Finder 2>/dev/null || true; stale=; echo "Finder restarted, because it goes on showing the icons it knows." } }   # after the change, or it learns the old ones again
+finish() {
+  local t=$(cat $state/on/widgets 2>/dev/null)
+  [[ -z $stale ]] || { killall Finder 2>/dev/null || true; echo "Finder restarted, because it goes on showing the icons it knows." }   # after the change, or it learns the old ones again
+  [[ -z $moved || -z $t ]] || ../../$t/macbook/theme follow   # the widgets that are on, whichever theme they come from, take over the times and paintings of the wallpaper
+}
 on() {   # [part]…
   local f p
-  (( $# )) || for f in $state/on/*(N); do   # what another theme has and this one hasn't goes off. Only VS Code keeps its colours
-    p=${f:t}; (( $parts[(Ie)$p] )) || [[ $p == code ]] || ../../$(<$f)/macbook/theme off $p
+  (( $# || $#parts == 1 )) || for f in $state/on/*(N); do   # what another theme has and this one hasn't goes off. Only VS Code keeps its colours, and fonts belong to no theme
+    p=${f:t}; (( $parts[(Ie)$p] )) || [[ $p == (code|fonts) ]] || ../../$(<$f)/macbook/theme off $p
   done
   for p in ${@:-$parts}; do turn on $p; done
-  redraw
+  finish
 }
-off() { local p; for p in ${@:-$parts}; do turn off $p; done; redraw }
-install() {
+off() { local p; for p in ${@:-$parts}; do turn off $p; done; finish }
+fits() {   # can this Mac run it?
   (( ${$(sw_vers -productVersion)%%.*} >= needs )) || { echo "$title needs macOS $needs or newer. This Mac has $(sw_vers -productVersion)."; exit 1 }
   [[ -z $chip || $chip == $(uname -m) ]] || { echo "$title needs a Mac with an Apple chip."; exit 1 }
-  if ! xcrun --find swiftc &>/dev/null; then
-    xcode-select --install 2>/dev/null || true
-    echo "Apple's command line tools are missing. Click Install in the window that just opened. This goes on by itself once they are there."
-    until xcrun --find swiftc &>/dev/null; do sleep 5; done
-  fi
+}
+install() {
+  fits
   [[ -z ${(M)parts:#apps} ]] || password apply
   allowed
-  echo "Drawing $title…"
-  build
+  draw
   on
   echo "\n$title is on. To take it off again, all of it or only some parts: ${PWD:h:h:h}/uninstall"
 }
 
-mkdir -p $data $state/on
+info() {   # what this theme is and has, for the Themes app: a fact on each line, its fields between tabs
+  local p t=$'\t'
+  print -rl -- "title$t$title" "about$t$about" "needs$t$needs" "chip$t$chip" "parts$t$parts" "id$t$id"
+  for p in $paintings; do print -r -- "painting$t${p%%=*}$t${${${p#*=}%@*}:A}$t${p##*@}"; done
+  [[ -z ${(M)parts:#code} ]] || print -r -- "look$t$(code_get workbench.colorTheme)"
+  ! drawn || print drawn
+}
 what=$1 which=(${@[2,-1]})
+[[ $what != info ]] || { info; exit 0 }   # leaves nothing behind
+mkdir -p $data $state/on
 [[ $what != (on|off) || -z ${which:|parts} ]] || { echo "$title has no part called '${which:|parts}'. It has: $parts"; exit 2 }
+# ponytail: only for a wallpaper that was put on before there was a note about it, in December 2026. Can go in a year
+[[ $what == (note|build) || -f $state/wallpaper || ! -f $state/on/wallpaper ]] || ../../$(<$state/on/wallpaper)/macbook/theme note || true
 case $what in
-  build) build; mkdir -p ../icons/mac; cp build/icons/apps/*.png ../icons/mac/ ;;   # the finished set, for anyone who only wants the icons
+  build) draw; [[ ! -d build/icons ]] || { mkdir -p ../icons/mac; cp build/icons/apps/*.png ../icons/mac/ } ;;   # the finished set, for anyone who only wants the icons
   install) install ;;
-  on) [[ -x build/icons-bin && -x build/wallpaper-bin ]] || build; on $which ;;
-  off) [[ -x build/icons-bin && -x build/wallpaper-bin ]] || { mkdir -p build; pids=(); pictures; wait }; off $which ;;
+  on) fits; drawn || draw; on $which ;;
+  off) [[ -x build/wallpaper-bin && ( -x build/icons-bin || ! -f ../icons/look.swift ) ]] || { mkdir -p build; pids=(); pictures; wait }; off $which ;;
+  note) [[ ! -f $data/wallpaper ]] || { drawn || draw; note "$(<$data/wallpaper)"; rm $data/wallpaper } ;;
+  look) code_set workbench.colorTheme "$which"; echo "code: $which" ;;   # one of the colour themes in vscode/package.json
+  hide)   # exactly these widgets, and all others show
+    defaults write $id hidden -array $which; restart_widgets; echo "widgets: ${#which} hidden" ;;
+  follow) defaults delete $id pick 2>/dev/null || true; if drawn; then on-widgets >/dev/null; else restart_widgets; fi ;;   # see `finish`
   forget)   # `uninstall`, once nothing is on any more
     (( ! $+functions[leftovers] )) || leftovers
+    [[ -z ${(M)parts:#code} ]] || code_forget
     [[ -z $id ]] || { defaults delete $id 2>/dev/null || true; rm -rf ~/Library/{Caches,HTTPStorages}/$id }
     rm -rf ${data:?} ;;
-  *) echo "theme build            redraw everything after changing a list, a painting or a colour\ntheme on  [part]…      apply (no part = everything)\ntheme off [part]…      put back what was there before\nparts: $parts" ;;
+  *) echo "theme build            redraw everything after changing a list, a painting or a colour\ntheme on  [part]…      apply (no part = everything), after redrawing what has changed\ntheme off [part]…      put back what was there before\ntheme hide [widget]…   show all widgets but these (no widget = show all)\nparts: $parts" ;;
 esac

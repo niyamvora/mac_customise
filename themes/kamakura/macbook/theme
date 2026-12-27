@@ -2,11 +2,10 @@
 # theme build | on [part] | off [part]          the shared part is in ../../../shared/theme.zsh
 cd "${0:A:h}"
 title=Kamakura needs=26 chip=arm64
+about="A level crossing by the sea"
 parts=(wallpaper folders widgets apps desktop code terminal)
 data=~/Library/"Application Support"/Tanaka
 app=~/Applications/Tanaka.app id=local.tanaka.widgets
-settings=~/Library/"Application Support"/Code/User/settings.json
-code="/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code"
 
 # When each painting has fully arrived, and the part of it that shows: 150 keeps the left utility pole whole. Keep the times in step with `phases` in src/widgets.swift.
 # The evening track is empty until the tram alarm calls the tram. To have the tram there every evening, use evening.png instead of evening_empty.png.
@@ -24,15 +23,13 @@ clips() {
 }
 
 build() {
-  mkdir -p build/paintings
-  rm -rf build/icons build/Tanaka.app build/vsix build/tanaka.vsix
+  rm -rf build/icons build/Tanaka.app
   local pids=() p
   pictures; widgets
   { swiftc src/terminal.swift -o build/terminal-bin && build/terminal-bin vscode/themes/night.json build/Tanaka.terminal } & pids+=($!)
   { clips } & pids+=($!)
   for p in $pids; do wait $p; done   # any failure stops the build
-  # single paintings: for the switch on the weather sign, and the evening with the tram in it for the tram alarm
-  for p in morning general evening=evening_empty night tram=evening; do build/wallpaper-bin still build/paintings/${p%%=*}.heic ../pic/${p#*=}.png$part; done
+  stills; build/wallpaper-bin still build/paintings/evening.heic ../pic/evening.png$part   # and the evening with the tram in it, for the tram alarm
 
   local r=build/Tanaka.app/Contents/Resources
   mkdir -p $r/{folders,cans}
@@ -44,56 +41,15 @@ build() {
   bundle "NSLocationWhenInUseUsageDescription=Shows the weather on your desktop. Only a position rounded to about 11 km is sent, to open-meteo.com." \
     "NSLocationUsageDescription=Shows the weather on your desktop. Only a position rounded to about 11 km is sent, to open-meteo.com." \
     "NSAppleEventsUsageDescription=Plays and pauses Spotify or Music when you click the now-playing sign."
-
-  local ver=$(plutil -extract version raw vscode/package.json)
-  mkdir -p build/vsix && cp -R vscode build/vsix/extension
-  print -r '<?xml version="1.0" encoding="utf-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="json" ContentType="application/json"/><Default Extension="svg" ContentType="image/svg+xml"/><Default Extension="vsixmanifest" ContentType="text/xml"/></Types>' > 'build/vsix/[Content_Types].xml'
-  print -r '<?xml version="1.0" encoding="utf-8"?><PackageManifest Version="2.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011"><Metadata><Identity Language="en-US" Id="tanaka" Version="'$ver'" Publisher="local"/><DisplayName>Tanaka</DisplayName><Description>Level-crossing colours</Description></Metadata><Installation><InstallationTarget Id="Microsoft.VisualStudio.Code"/></Installation><Dependencies/><Assets><Asset Type="Microsoft.VisualStudio.Code.Manifest" Path="extension/package.json" Addressable="true"/></Assets></PackageManifest>' > build/vsix/extension.vsixmanifest
-  (cd build/vsix && zip -qr ../tanaka.vsix .)
+  vsix
 }
 
-# the widgets take wallpaper clicks only while Finder's desktop is off, and look once, at launch
-restart_widgets() { launchctl kickstart -k gui/$UID/$id 2>/dev/null || true }
-
-# read or change one top-level string (or null, for "no file icons") in VS Code's settings.json, leaving every other line (and comment) alone
-code_get() { K="$1" perl -ne 'print(defined $1 ? $1 : "null") if /^\s*"\Q$ENV{K}\E"\s*:\s*(?:"([^"]*)"|null)/' $settings }
-code_set() {
-  local v="\"$2\""; [[ $2 != null ]] || v=null
-  if [[ -n "$(code_get $1)" ]]; then K="$1" V="$v" perl -i -pe 's/^(\s*"\Q$ENV{K}\E"\s*:\s*)(?:"[^"]*"|null)/$1$ENV{V}/' $settings
-  else K="$1" V="$v" perl -i -pe 'if (!$done && s/^(\s*\{)\n?/$1\n  "$ENV{K}": $ENV{V},\n/) { $done = 1 }' $settings; fi
-}
-# back to what it was: the old value, or no line at all if there was none
-code_back() {
-  if [[ -s $2 ]]; then code_set $1 "$(<$2)"; rm $2
-  elif [[ "$(code_get $1)" == (Tanaka|tanaka)* ]]; then K="$1" perl -i -ne 'print unless /^\s*"\Q$ENV{K}\E"\s*:/' $settings; fi
-}
 terminal_default() { osascript -e 'on run a' -e 'tell application "Terminal"' -e 'set default settings to settings set (item 1 of a)' -e 'set startup settings to settings set (item 1 of a)' -e 'end tell' -e 'end run' "$1" >/dev/null }
 
-on-desktop() {   # loose icons are hidden, not moved. Finder's own switch: the one in System Settings brings them back whenever you click the wallpaper
+on-desktop() {   # loose icons are hidden, not moved. Finder's own switch: the one in System Settings brings them back whenever you click the wallpaper. The widgets take those clicks only while it is off, and look once, at launch
   defaults write com.apple.finder CreateDesktop -bool false; stale=1; restart_widgets; echo "desktop: clean"
 }
 off-desktop() { defaults delete com.apple.finder CreateDesktop 2>/dev/null || true; stale=1; restart_widgets; echo "desktop: as before" }
-on-code() {
-  [[ -x $code ]] || { stuck=1; echo "code: VS Code not found, skipped"; return 0 }
-  [[ -s $settings ]] || { mkdir -p ${settings:h}; print '{\n}' > $settings }
-  local old_theme="$(code_get workbench.colorTheme)" old_icons="$(code_get workbench.iconTheme)" have=~/.vscode/extensions/local.tanaka-$(plutil -extract version raw vscode/package.json) list=~/.vscode/extensions/extensions.json
-  [[ $old_theme == Tanaka* || -z $old_theme ]] || print -r -- $old_theme > $data/previous-code-theme
-  [[ $old_icons == tanaka* || -z $old_icons ]] || print -r -- $old_icons > $data/previous-code-icons
-  if ! { grep -q "\"${have:t}\"" $list && diff -rq vscode/themes $have/themes && diff -rq vscode/icons $have/icons } >/dev/null 2>&1; then
-    cp $settings $data/settings.json.backup
-    # an open window keeps the colours it has until they are gone, so they go first. VS Code drops the theme setting meanwhile
-    ! grep -q '"local.tanaka-[0-9]' $list 2>/dev/null || { "$code" --uninstall-extension local.tanaka >/dev/null 2>&1 || true; sleep 3 }
-    "$code" --install-extension build/tanaka.vsix --force >/dev/null 2>&1; sleep 4
-  fi
-  [[ $old_theme == "Tanaka Day" ]] || old_theme="Tanaka Midnight"   # keep Tanaka Day if that is what you picked
-  code_set workbench.colorTheme $old_theme; code_set workbench.iconTheme tanaka-icons
-  echo "code: $(code_get workbench.colorTheme) + $(code_get workbench.iconTheme). If an open window keeps the old look, run 'Developer: Reload Window' in it"
-}
-off-code() {
-  [[ -f $settings ]] || return 0
-  code_back workbench.colorTheme $data/previous-code-theme; code_back workbench.iconTheme $data/previous-code-icons
-  echo "code: as before"
-}
 terminal_forget() { [[ "$(defaults read com.apple.Terminal 'Window Settings' 2>/dev/null)" != *'name = Tanaka;'* ]] || osascript -e 'tell application "Terminal" to delete settings set "Tanaka"' >/dev/null 2>&1 || true }
 on-terminal() {
   local now="$(defaults read com.apple.Terminal 'Default Window Settings')"
@@ -111,10 +67,6 @@ off-terminal() {
   [[ ! -f $data/previous-terminal ]] || { terminal_default "$(<$data/previous-terminal)"; rm $data/previous-terminal }
   echo "terminal: off"
 }
-leftovers() {   # kept so far, so that switching back finds everything as it was
-  local extension=(~/.vscode/extensions/local.tanaka-*(N))
-  (( ! $#extension )) || { sleep 2; "$code" --uninstall-extension local.tanaka >/dev/null 2>&1 || true }   # VS Code needs a moment to leave the colours first
-  terminal_forget
-}
+leftovers() { terminal_forget }   # kept so far, so that switching back finds everything as it was
 
 source ../../../shared/theme.zsh

@@ -5,6 +5,7 @@
 //        wallpaper set <file>                                       puts it on the desktop and confirms that macOS took it
 //        wallpaper now                                              the file that is on the desktop
 // <picture> is file.png@left,top,width: the part of it that is shown, in its own pixels. The height follows from the screen's shape.
+//           With nothing after the @ it is as much as fits, from the middle.
 import AppKit
 import ImageIO
 
@@ -12,9 +13,15 @@ let args = Array(CommandLine.arguments.dropFirst()), ws = NSWorkspace.shared
 let W = 3024, H = 1964   // a MacBook Pro's screen. Others show a little less at the edges
 
 func load(_ picture: String) -> CGImage {
-    let p = picture.split(separator: "@"), n = p.last!.split(separator: ",").compactMap { Int($0) }
-    guard p.count == 2, n.count == 3, let src = CGImageSourceCreateWithURL(URL(fileURLWithPath: String(p[0])) as CFURL, nil), let all = CGImageSourceCreateImageAtIndex(src, 0, nil) else { fatalError("cannot read '\(picture)'") }
-    let part = CGRect(x: n[0], y: n[1], width: n[2], height: Int((Double(n[2] * H) / Double(W)).rounded()))
+    let at = picture.lastIndex(of: "@") ?? picture.endIndex, file = String(picture[..<at]), n = picture[at...].dropFirst().split(separator: ",").compactMap { Int($0) }
+    guard let src = CGImageSourceCreateWithURL(URL(fileURLWithPath: file) as CFURL, nil), var all = CGImageSourceCreateImageAtIndex(src, 0, nil) else { print("This is not a picture that macOS can read: \(file)"); exit(1) }
+    let part: CGRect
+    if n.count == 3 { part = CGRect(x: n[0], y: n[1], width: n[2], height: Int((Double(n[2] * H) / Double(W)).rounded())) } else {
+        // a photo, which can lie on its side and be far bigger than any screen. The thumbnail stands upright
+        all = CGImageSourceCreateThumbnailAtIndex(src, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: 2 * W] as CFDictionary) ?? all
+        let k = min(Double(all.width) / Double(W), Double(all.height) / Double(H)), w = (Double(W) * k).rounded(.down), h = (Double(H) * k).rounded(.down)
+        part = CGRect(x: ((Double(all.width) - w) / 2).rounded(.down), y: ((Double(all.height) - h) / 2).rounded(.down), width: w, height: h)
+    }
     precondition(CGRect(x: 0, y: 0, width: all.width, height: all.height).contains(part), "\(picture): that part reaches past the edge of the picture")
     return all.cropping(to: part)!
 }

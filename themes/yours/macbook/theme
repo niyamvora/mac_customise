@@ -1,0 +1,20 @@
+#!/bin/zsh
+# theme on | off          your own pictures as the wallpaper. They are in ~/Pictures/Themes, and nothing here changes them. The shared part is in ../../../shared/theme.zsh
+cd "${0:A:h}"
+title="Your pictures" needs=14
+about="What is in Pictures > Themes, spread over the day"
+parts=(wallpaper)
+data=~/Library/"Application Support"/mac_customise/yours
+
+blend=0 paintings=() sources=(~/Pictures/Themes(N) ~/Pictures/Themes/*(N))   # the folder too: its date changes when a picture goes
+() {   # from 6:00 to midnight, each for as long as the others. shared/desk.swift knows the same endings
+  setopt localoptions extendedglob; local i t
+  # ponytail: the first 18, which is one an hour. The sign on the desktop goes through all of them
+  set -- ~/Pictures/Themes/(#i)*.(jpg|jpeg|png|heic|heif|webp|avif|tif|tiff|gif|bmp)(N-.n[1,18])
+  for (( i = 0; i < $#; i++ )); do t=$(( 360 + i * 1080 / $# )); paintings+=("$(( t / 60 )):${(l:2::0:)$(( t % 60 ))}=${@[i+1]}@"); done
+}
+[[ $1 != (on|install|build) || $#paintings -gt 0 ]] || { echo "There are no pictures in ~/Pictures/Themes yet."; exit 1 }
+
+build() { local pids=() p; pictures; for p in $pids; do wait $p; done }
+
+source ../../../shared/theme.zsh

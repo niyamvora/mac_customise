@@ -2,10 +2,10 @@
 
 How we made Kamakura and Kamkhoi, written down so the next theme goes faster. There are two kinds:
 
-- **Simple, like Kamkhoi:** four paintings that change with the time of day, a sign on the desktop that switches them, and icons for apps and folders. Mac only. Follow "The short way" below.
-- **Full, like Kamakura:** also widgets, an app launcher, VS Code and Terminal colours, and the phones. Follow stages 1 to 3.
+- **Simple, like Kamkhoi:** four paintings that change with the time of day, a sign on the desktop that switches them, icons for apps and folders, and VS Code colours. Mac only. Follow "The short way" below.
+- **Full, like Kamakura:** also widgets, an app launcher, Terminal colours, and the phones. Follow stages 1 to 3.
 
-Both start as a copy. What all themes use is in `shared/` and isn't copied: the lists of apps and folders, the symbols, the drawing and wallpaper programs, the code behind desktop widgets, and the installer.
+Both start as a copy. What all themes use is in `shared/` and isn't copied: the lists of apps and folders, the symbols, the drawing and wallpaper programs, the code behind desktop widgets, the list of VS Code file icons, and the installer.
 
 Checked on 26 December 2026 with macOS 26.6, a Galaxy S25 Ultra on One UI 9, and an iPhone simulator on iOS 26.5.
 
@@ -42,20 +42,21 @@ For a full theme:
 
 Change `harbor` to your theme's name, one lowercase word.
 
-1. Copy Kamkhoi's three files:
+1. Copy Kamkhoi's files:
 
    ```zsh
    cd ~/Code/miniapp/mac/mac_customise/themes
-   mkdir -p harbor/pics harbor/icons harbor/macbook/src
-   for f in icons/look.swift macbook/theme macbook/src/widgets.swift; do sed 's/Kamkhoi/Harbor/g; s/kamkhoi/harbor/g' kamkhoi/$f > harbor/$f; done
+   mkdir -p harbor/{pics,icons,macbook/{src,vscode/themes}}
+   for f in icons/{look.swift,files.py} macbook/{theme,src/widgets.swift,vscode/{package.json,themes/night.json,themes/day.json}}; do sed 's/Kamkhoi/Harbor/g; s/kamkhoi/harbor/g' kamkhoi/$f > harbor/$f; done
    chmod +x harbor/macbook/theme
    ```
 
 2. Put four wide pictures (16:9, 2688 × 1512) in `harbor/pics/`. Four different scenes are fine.
 3. At the top of `harbor/macbook/theme`, give each picture its time and the part of it that shows: left edge, top edge, width. Leave Gemini's sparkle in the bottom right corner out. Put the same names and times in `phases` in `harbor/macbook/src/widgets.swift`; the build stops if they differ.
 4. Redraw `harbor/icons/look.swift`: `palette` has the colours, `appIcon` draws an app, `folderIcon` and `pattern` draw the folders, and `extras` has the pictures for the sign on the desktop. Take the colours from the pictures. The sign itself is `WindowSign` in `widgets.swift`. For a theme without one, take `widgets` out of `parts` and keep only `mkdir`, `pictures` and the first `wait` loop in `build`.
-5. Run `harbor/macbook/theme build` and look at the icons in `harbor/macbook/build/icons` and the sign in `harbor/macbook/build/preview`. Look at the icons small too, about 60 pixels, as they are in the Dock.
-6. Put it on with `../install harbor`. It takes over from the theme that is on.
+5. Change the colours in `harbor/macbook/vscode/themes/night.json` and `day.json`, and nothing else in there, so that fonts stay as they are. Redraw the file icons in `harbor/icons/files.py`. Then run `python3 ../shared/vscode/fileicons.py harbor` and `python3 ../shared/vscode/eyes.py harbor`; the second one needs 90 or more on every line. For a theme without VS Code colours, take `code` out of `parts` and `vsix` out of `build`.
+6. Run `harbor/macbook/theme build` and look at the icons in `harbor/macbook/build/icons` and the sign in `harbor/macbook/build/preview`. Look at the icons small too, about 60 pixels, as they are in the Dock.
+7. Put it on with `../install harbor`. It takes over from the theme that is on.
 
 ## Stage 1: paintings, colours, icons
 
@@ -143,14 +144,14 @@ CF4A3C B8324A
 28375C 1B2B4B
 E
 while read -r from to; do
-  grep -rIli $from icons/look.swift macbook/src macbook/vscode/themes android/src | tr '\n' '\0' | xargs -0 perl -pi -e "s/$from/$to/gi"
+  grep -rIli $from icons/look.swift icons/files.py macbook/src macbook/vscode/themes android/src | tr '\n' '\0' | xargs -0 perl -pi -e "s/$from/$to/gi"
 done < colours.txt
-(cd macbook && python3 src/fileicons.py)
+python3 ../../shared/vscode/fileicons.py harbor
 ```
 
-VS Code has softer versions of these colours, because you look at them all day (dark theme / light theme): bars `214635` / `BCCFBF`, buttons `28654A` / `29694D`, lamp `E7B460` / `AA7323`, badges `903D36` / `9B443D`. Give those a pair in `colours.txt` too. The colours of the file icons are at the top of `macbook/src/fileicons.py`. The dark backgrounds are separate shades in `macbook/vscode/themes/night.json`: keep them very dark.
+VS Code has softer versions of these colours, because you look at them all day (dark theme / light theme): bars `214635` / `BCCFBF`, buttons `28654A` / `29694D`, lamp `E7B460` / `AA7323`, badges `903D36` / `9B443D`. Give those a pair in `colours.txt` too. The colours of the file icons are at the top of `icons/files.py`. The dark backgrounds are separate shades in `macbook/vscode/themes/night.json`: keep them very dark.
 
-Then run `python3 macbook/src/eyes.py`. It scores the VS Code colours for how easy they are on the eyes and names the worst one on each line. Every line needs 90 or more.
+Then run `python3 ../../shared/vscode/eyes.py harbor`. It scores the VS Code colours for how easy they are on the eyes and names the worst one on each line. Every line needs 90 or more.
 
 ### 5. Change what belongs to the old painting
 
@@ -281,7 +282,7 @@ Hold the Lock Screen > Customize, and pick a clock font and colour by hand. Its 
 - [ ] The launcher opens from its sign and from the painting, and closes on a click anywhere.
 - [ ] `./uninstall` with "All of it" puts everything back, and `./install harbor` brings it all on again.
 - [ ] After a change in `shared/`: `shared/check.zsh` says "all ok". It installs, switches and removes themes in a pretend home, in about half a minute.
-- [ ] `python3 themes/harbor/macbook/src/eyes.py` gives every line 90 or more.
+- [ ] `python3 shared/vscode/eyes.py harbor` gives every line 90 or more.
 - [ ] Lock each phone and look at the real lock screen, not only the editor.
 - [ ] No old icons are left on the first home screen page, in the folders or in the Dock.
 - [ ] Commit and push to the private repo. The Android app file changes on every build, so skip it if nothing else changed.
@@ -311,6 +312,7 @@ Follow them for every theme unless you say otherwise.
 | **Mac:** the wallpaper didn't change | macOS only changes the desktop in front. Go there and run `theme on wallpaper` |
 | **Mac:** "Run this without sudo" | Leave `sudo` out. It asks for your password by itself |
 | **Mac:** folders still show the old icons | Finder goes on showing the icons it knows. Run `killall Finder` |
+| **Mac:** Desktop folders are plain again after a restart | Google Drive seems to take the icons off when it starts, if it backs up your Desktop. Run `theme on folders` |
 | **Mac:** a locker won't open | The folder was moved. Update its path in `shared/folders.txt`, then `theme build` and `theme on widgets` |
 | **Mac:** 1Password stops talking to the browser | The new app icons may be the cause (not tested). Run `theme off apps` |
 | **Android:** the app won't install over the old one | It was signed on another computer. Uninstall the old one first, and keep a copy of `~/.android/debug.keystore` |

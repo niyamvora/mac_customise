@@ -11,11 +11,11 @@ let ink = Color(0x2A2E35), cream = Color(0xF4E6BC), paper = Color(0xF8F1E3), yel
 let red = Color(0xCF4A3C), green = Color(0x2F7D5B), night = Color(0x28375C)
 
 // MARK: time of day. The starts have to match the times in `paintings` in the theme script; the build checks it.
-struct Phase: Equatable { let name, kanji, symbol: String; let start: Int; var painting: String { name == "Afternoon" ? "general" : name.lowercased() } }
-let phases = [Phase(name: "Morning", kanji: "朝", symbol: "sunrise.fill", start: 6 * 60),
-              Phase(name: "Afternoon", kanji: "昼", symbol: "sun.max.fill", start: 11 * 60),
-              Phase(name: "Evening", kanji: "夕方", symbol: "sunset.fill", start: 17 * 60 + 15),
-              Phase(name: "Night", kanji: "夜", symbol: "moon.stars.fill", start: 19 * 60 + 30)]
+struct Phase: Equatable { let name, kanji, symbol, painting: String; var start: Int }
+var phases = [Phase(name: "Morning", kanji: "朝", symbol: "sunrise.fill", painting: "morning", start: 6 * 60),
+              Phase(name: "Afternoon", kanji: "昼", symbol: "sun.max.fill", painting: "general", start: 11 * 60),
+              Phase(name: "Evening", kanji: "夕方", symbol: "sunset.fill", painting: "evening_empty", start: 17 * 60 + 15),
+              Phase(name: "Night", kanji: "夜", symbol: "moon.stars.fill", painting: "night", start: 19 * 60 + 30)]
 
 let blendTime = 4.0   // seconds for one painting to turn into the next
 extension Moment {
@@ -499,7 +499,7 @@ final class Tram: ObservableObject {
 
         let clips = ["coming", "leaving"].map { AVURLAsset(url: res.appending(path: "clips/\($0).mov")) }, players = clips.map { AVPlayer(playerItem: AVPlayerItem(asset: $0)) }
         let films = players.map { p in p.actionAtItemEnd = .pause; let l = AVPlayerLayer(player: p); l.videoGravity = .resize; l.frame = CGRect(x: 0, y: 0, width: 2688, height: 1512); return l }
-        let empty = still("evening"), stopped = still("tram"), waiting = pic(stopped)
+        let empty = still("evening_empty"), stopped = still("evening"), waiting = pic(stopped)
         // The clips flash the lamps unevenly and the painting has both lit, so one steady flash in time with the bell runs over everything.
         let lenses = [CGPoint(x: 1570, y: 584), CGPoint(x: 1699, y: 550)], dark = lenses.map { pic(empty, $0) }, red = lenses.map { pic(stopped, $0) }
         for (i, l) in red.enumerated() { let a = CAKeyframeAnimation(keyPath: "opacity"); a.values = [1 - i, i]; a.keyTimes = [0, 0.5, 1]; a.calculationMode = .discrete; a.duration = 0.927; a.repeatCount = .infinity; l.opacity = 0; l.add(a, forKey: nil) }
@@ -597,13 +597,13 @@ struct Timetable: View {
 /// An invisible button over something in the painting. Plain AppKit so hover works while another app is active.
 final class Hotspot: NSView {
     let label: String, action: () -> Void
-    var rightClick: (() -> NSMenu)?
+    var rightClick: (() -> NSMenu)?, there: () -> Bool = { true }
     override func menu(for event: NSEvent) -> NSMenu? { rightClick?() }
     private var hover = false { didSet { needsDisplay = true } }
     init(_ label: String, _ action: @escaping () -> Void) { self.label = label; self.action = action; super.init(frame: .zero); setAccessibilityElement(true); setAccessibilityRole(.button); setAccessibilityLabel(label) }
     required init?(coder: NSCoder) { fatalError() }
     override func updateTrackingAreas() { trackingAreas.forEach(removeTrackingArea); addTrackingArea(NSTrackingArea(rect: bounds, options: [.mouseEnteredAndExited, .activeAlways], owner: self)) }
-    override func mouseEntered(with event: NSEvent) { hover = true }
+    override func mouseEntered(with event: NSEvent) { hover = there() }
     override func mouseExited(with event: NSEvent) { hover = false }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override func mouseDown(with event: NSEvent) { action() }
@@ -621,6 +621,16 @@ final class Hotspot: NSView {
 }
 
 // MARK: windows
+let left = 96.0, gap = 14.0
+/// The widgets, and where they sit until you drag them somewhere else.
+let homes: [(name: String, label: String, at: (NSRect, NSSize) -> NSPoint)] = [
+    ("clock", "Clock", { s, z in NSPoint(x: s.minX + left, y: s.maxY - 20 - z.height) }),
+    ("calendar", "Calendar", { s, z in NSPoint(x: s.minX + left + 372 + gap, y: s.maxY - 20 - z.height) }),
+    ("tram", "Battery", { s, z in NSPoint(x: s.minX + left, y: s.maxY - 20 - 168 - gap - z.height) }),
+    ("weather", "Weather", { s, z in NSPoint(x: s.maxX - 48 - z.width, y: s.maxY - 20 - z.height) }),
+    ("vending", "Apps & Folders", { s, z in NSPoint(x: s.minX + left + 372 + gap + 212 + gap, y: s.maxY - 20 - z.height) }),
+    ("timetable", "Tram Alarm", { s, z in NSPoint(x: s.minX + left + 372 + gap + 212 + gap, y: s.maxY - 20 - 74 - gap - z.height) }),
+    ("playing", "Now Playing", { s, z in NSPoint(x: s.maxX - 48 - z.width, y: s.maxY - 20 - 90 - gap - z.height) })]
 final class ClickThroughHost<V: View>: NSHostingView<V> {
     var rightClick: (() -> NSMenu)?
     override func menu(for event: NSEvent) -> NSMenu? { rightClick?() ?? super.menu(for: event) }
@@ -670,11 +680,11 @@ final class App: NSObject, NSApplicationDelegate {
     var machine: MachinePanel?
     var screen: NSScreen { NSScreen.screens.first ?? NSScreen.main! }
 
-    @discardableResult func add<V: View>(_ name: String, _ label: String, _ view: V, at origin: @escaping (NSRect, NSSize) -> NSPoint) -> NSPanel {
-        let host = ClickThroughHost(rootView: view)
+    @discardableResult func add<V: View>(_ name: String, _ view: V) -> NSPanel {
+        let host = ClickThroughHost(rootView: view), (_, label, at) = homes.first { $0.name == name }!
         host.rightClick = { [unowned self] in menu(on: name) }
         let size = host.fittingSize, p = desktopPanel(name, host, size)
-        let home = { [unowned self] in origin(screen.visibleFrame, size) }
+        let home = { [unowned self] in at(screen.visibleFrame, size) }
         p.isMovableByWindowBackground = true
         settle(p, name, home: home())
         panels.append((name, label, p, home))
@@ -718,7 +728,7 @@ final class App: NSObject, NSApplicationDelegate {
     func showMachine() {
         if let old = machine, old.isVisible { old.orderOut(nil); return }
         let running = Set(NSWorkspace.shared.runningApplications.compactMap { $0.bundleURL?.path })
-        let host = ClickThroughHost(rootView: Machine(m: Moment(Date(), look: sky.pick), stock: stock, running: running) { [weak self] path in
+        let host = ClickThroughHost(rootView: Machine(m: Moment(Date(), look: sky.look), stock: stock, running: running) { [weak self] path in
             self?.machine?.orderOut(nil)
             if !NSWorkspace.shared.open(URL(fileURLWithPath: path)) { NSSound.beep() }
         })
@@ -731,31 +741,34 @@ final class App: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ n: Notification) {
-        let left = 96.0, gap = 14.0
-        add("clock", "Clock", Live(sky: sky) { StationSign(m: $0) }) { s, z in NSPoint(x: s.minX + left, y: s.maxY - 20 - z.height) }
-        add("calendar", "Calendar", Live(sky: sky) { MonthCard(m: $0) }) { s, z in NSPoint(x: s.minX + left + 372 + gap, y: s.maxY - 20 - z.height) }
-        if Battery.read() != nil {
-            add("tram", "Battery", Live(sky: sky, every: 10) { BatteryTram(m: $0, b: Battery.read() ?? Battery()) }) { s, z in NSPoint(x: s.minX + left, y: s.maxY - 20 - 168 - gap - z.height) }
-        }
+        add("clock", Live(sky: sky) { StationSign(m: $0) })
+        add("calendar", Live(sky: sky) { MonthCard(m: $0) })
+        if Battery.read() != nil { add("tram", Live(sky: sky, every: 10) { BatteryTram(m: $0, b: Battery.read() ?? Battery()) }) }
         struct LiveWeather: View { @ObservedObject var w: Weather; let sky: Sky; var body: some View { Live(sky: sky) { WeatherSign(m: $0, f: w.forecast, note: w.note, tap: w.tapped, flip: sky.flip) } } }
         struct LivePlaying: View { @ObservedObject var p: NowPlaying; let sky: Sky; var body: some View { Live(sky: sky) { PlayingSign(m: $0, title: p.title, artist: p.artist, playing: p.playing, turning: p.playing && p.visible, tap: p.toggle) } } }
-        add("weather", "Weather", LiveWeather(w: weather, sky: sky)) { s, z in NSPoint(x: s.maxX - 48 - z.width, y: s.maxY - 20 - z.height) }
-        add("vending", "Apps & Folders", Live(sky: sky) { [unowned self] in VendingSign(m: $0, cans: stock.cans, tap: showMachine) }) { s, z in NSPoint(x: s.minX + left + 372 + gap + 212 + gap, y: s.maxY - 20 - z.height) }
+        add("weather", LiveWeather(w: weather, sky: sky))
+        add("vending", Live(sky: sky) { [unowned self] in VendingSign(m: $0, cans: stock.cans, tap: showMachine) })
         struct LiveTimetable: View { @ObservedObject var t: Tram; let sky: Sky; var body: some View { Live(sky: sky, every: 10) { Timetable(m: $0, place: t.place, alarm: t.alarm, dial: t.dial, call: t.call, turn: t.turn, toggle: t.toggle, dismiss: t.dismiss) } } }
-        let table = add("timetable", "Tram Alarm", LiveTimetable(t: tram, sky: sky)) { s, z in NSPoint(x: s.minX + left + 372 + gap + 212 + gap, y: s.maxY - 20 - 74 - gap - z.height) }
-        let sign = add("playing", "Now Playing", LivePlaying(p: music, sky: sky)) { s, z in NSPoint(x: s.maxX - 48 - z.width, y: s.maxY - 20 - 90 - gap - z.height) }
+        let table = add("timetable", LiveTimetable(t: tram, sky: sky)), sign = add("playing", LivePlaying(p: music, sky: sky))
         music.changed = { [unowned self] in refresh() }
         NotificationCenter.default.addObserver(forName: NSWindow.didChangeOcclusionStateNotification, object: sign, queue: .main) { [unowned self] _ in music.visible = sign.occlusionState.contains(.visible) }
         refresh(); weather.start(); music.start()
 
         wallpaper.rightClick = { [unowned self] in menu() }
-        hotspot("Apps", NSRect(x: 1240, y: 505, width: 110, height: 298)) { [unowned self] in showMachine() }
-        hotspot("Trash", NSRect(x: 1122, y: 720, width: 110, height: 140)) { NSWorkspace.shared.open(FileManager.default.homeDirectoryForCurrentUser.appending(path: ".Trash")) }
+        // Is the crossing on the desktop, with its machine, its bin and its track? Not over another theme's wallpaper, one of your pictures, or one you have chosen in System Settings since.
+        let painted = { [unowned self] in ours && !sky.yours && wallpaper.untouched() }
+        if ours {
+            for (label, art, act) in [("Apps", NSRect(x: 1240, y: 505, width: 110, height: 298), { [unowned self] in showMachine() }),
+                                      ("Trash", NSRect(x: 1122, y: 720, width: 110, height: 140), { _ = NSWorkspace.shared.open(FileManager.default.homeDirectoryForCurrentUser.appending(path: ".Trash")) })] {
+                let spot = hotspot(label, art) { [unowned self] in if painted() { act() } else { wallpaper.showDesktop() } }
+                (spot.contentView as! Hotspot).there = painted
+            }
+        }
         let stop = hotspot("Let it go", NSRect(x: 157, y: 415, width: 480, height: 330), hidden: true) { [unowned self] in tram.dismiss() }
         // While it rings, a copy of the sign comes up in the same place above your windows, full-screen ones too, so you can always stop it.
         let alert = desktopPanel("alarm", ClickThroughHost(rootView: LiveTimetable(t: tram, sky: sky)), table.frame.size)
         alert.level = .floating; alert.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
-        tram.evening = { [unowned self] in Moment(Date(), look: sky.pick).look.name == "Evening" }
+        tram.evening = { [unowned self] in painted() && Moment(Date(), look: sky.look).look.name == "Evening" }
         tram.moved = { p in
             if p == .coming { alert.setFrameOrigin(table.frame.origin); alert.orderFront(nil) } else if p != .here { alert.orderOut(nil) }
             if p == .here { stop.orderFront(nil) } else { stop.orderOut(nil) }
@@ -775,22 +788,24 @@ final class App: NSObject, NSApplicationDelegate {
     func at(_ h: Int, _ min: Int) -> Moment { Moment(Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 26, hour: h, minute: min))!) }
     for (from, by, want) in [(1435, 5, 0), (0, -5, 1435), (30, -60, 1410), (1390, 60, 10), (1123, 5, 1125), (1123, -5, 1120)] { need(turned(from, by: by) == want, "\(from) turned by \(by) should be \(want)") }
     for (clip, from, to) in [("coming", 0.561, 9.561), ("leaving", 0.985, 8.6)] { let s = try! sound(of: clip, from, to, peak: 0.5); need(abs(s.duration - (to - from)) < 0.1, "train_\(clip).mp4 is shorter than the tram alarm expects") }
-    for f in ["paintings/tram.heic", "clips/coming.mov", "clips/leaving.mov"] { need(FileManager.default.fileExists(atPath: Bundle.main.resourceURL!.appending(path: f).path), "missing: \(f)") }
+    for f in ["paintings/evening.heic", "clips/coming.mov", "clips/leaving.mov"] { need(FileManager.default.fileExists(atPath: Bundle.main.resourceURL!.appending(path: f).path), "missing: \(f)") }
     let stock = loadStock(Bundle.main.resourceURL!)
     need(!stock.cans.isEmpty && stock.cans.allSatisfy { $0.icon != nil }, "a can is missing its picture")
     need(!stock.lockers.isEmpty && stock.lockers.allSatisfy { $0.icon != nil && !$0.members.isEmpty && $0.members.allSatisfy { $0.icon != nil } }, "a locker is empty or missing its icon")
     let sky = try! JSONDecoder().decode(Forecast.self, from: Data(#"{"current":{"time":"x","temperature_2m":24.6,"weather_code":2,"is_day":1},"daily":{"temperature_2m_max":[29.1],"temperature_2m_min":[17.8]}}"#.utf8))
     need(sky.look.text == "Partly cloudy", "weather code 2 should be partly cloudy")
     func save<V: View>(_ v: V, _ name: String) { png(v, "\(dir)/\(name).png") }
-    for (tag, m, b) in [("morning", at(8, 20), Battery(percent: 64, plugged: false)), ("general", at(14, 5), Battery(percent: 100, plugged: true)), ("evening", at(18, 10), Battery(percent: 41, plugged: true)), ("night", at(22, 47), Battery(percent: 14, plugged: false))] {
+    for (m, b) in [(at(8, 20), Battery(percent: 64, plugged: false)), (at(14, 5), Battery(percent: 100, plugged: true)), (at(18, 10), Battery(percent: 41, plugged: true)), (at(22, 47), Battery(percent: 14, plugged: false))] {
+        let tag = m.now.painting
         save(StationSign(m: m), "\(tag)-clock"); save(MonthCard(m: m), "\(tag)-calendar"); save(BatteryTram(m: m, b: b), "\(tag)-tram"); save(WeatherSign(m: m, f: sky, note: "", tap: {}, flip: {}), "\(tag)-weather")
         save(PlayingSign(m: m, title: "Plastic Love", artist: "Mariya Takeuchi", playing: true, turning: false, tap: {}), "\(tag)-playing")
         save(VendingSign(m: m, cans: stock.cans, tap: {}), "\(tag)-vending")
-        for (name, place, alarm) in [("off", Tram.Place.away, nil), ("set", .away, m.date + 95 * 60), ("coming", .coming, nil), ("here", .here, nil)] { save(Timetable(m: m, place: place, alarm: alarm, dial: 22 * 60 + 40), "\(tag)-timetable-\(name)") }
+        for (state, place, alarm) in [("", Tram.Place.away, nil), ("-set", .away, m.date + 95 * 60), ("-coming", .coming, nil), ("-here", .here, nil)] { save(Timetable(m: m, place: place, alarm: alarm, dial: 22 * 60 + 40), "\(tag)-timetable\(state)") }
         save(Machine(m: m, stock: stock, running: Set(stock.cans.prefix(4).map(\.id)), open: { _ in }), "\(tag)-machine")
     }
     save(WeatherSign(m: at(14, 5), f: nil, note: "Click for weather", tap: {}, flip: {}), "weather-off")
     save(Machine(m: at(14, 5), stock: stock, running: [], open: { _ in }, group: "Research"), "machine-research")
+    list(homes, dir)
     print("check passed")
 }
 

@@ -26,8 +26,8 @@ It asks for your password when it changes app icons, because App Store, Microsof
 | The paintings | `../pic/` (keep the file names). To have the tram in the everyday evening again, see the top of `theme` |
 | The tram clips | `../pic/train_coming.mp4` and `train_leaving.mp4`. For new clips, also set where the tram stops and starts at the top of `src/clips.swift`, and which part of the sound plays in `play()` in `src/widgets.swift` |
 | Times of day | `paintings` at the top of `theme`, and `phases` in `src/widgets.swift` |
-| VS Code and Terminal colours | `vscode/themes/`, then `python3 src/eyes.py`. It scores how easy the colours are on the eyes and names the worst one; every line needs 90 or more |
-| VS Code file icons | `src/fileicons.py`, then `python3 src/fileicons.py` before `build` |
+| VS Code and Terminal colours | `vscode/themes/`, then `python3 ../../../shared/vscode/eyes.py kamakura`. It scores how easy the colours are on the eyes and names the worst one; every line needs 90 or more |
+| VS Code file icons | What they look like: `../icons/files.py`. Which file gets which one: `../../../shared/vscode/fileicons.py`. Run that with `kamakura` before `build` |
 
 After `build`, run `theme on` with your desktop in front: macOS only changes the wallpaper of the screen you are on. App updates bring the original icon back; run `theme on apps` again.
 Drag widgets anywhere. Right-click one to hide it, to bring hidden ones back, or to reset their positions. They live on your first desktop only: on every screen, they would jump each time you come back from a full-screen app.
