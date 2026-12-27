@@ -107,6 +107,7 @@ final class Practice: NSObject, ObservableObject, ASWebAuthenticationPresentatio
     private let file: URL?, web = URLSession(configuration: { let c = URLSessionConfiguration.ephemeral; c.timeoutIntervalForRequest = 15; return c }())
     private var access: (token: String, until: Date)?, loaded = Date.distantPast, again = false, attempt = 0
     private var session: ASWebAuthenticationSession?
+    private lazy var quit = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
     private lazy var voice = AVSpeechSynthesizer()
     // the check puts a pretend server and a pretend browser in here
     lazy var send: (URLRequest) async throws -> (Data, Int) = { [web] in let (d, a) = try await web.data(for: $0); return (d, (a as? HTTPURLResponse)?.statusCode ?? 0) }
@@ -173,8 +174,11 @@ final class Practice: NSObject, ObservableObject, ASWebAuthenticationPresentatio
             } catch { note = kept.games.isEmpty ? "Can't reach your words right now" : unsent }
         } while again && signedIn
     }
-    /// The widgets have started.
-    func live(in w: Widget) { w.arrived = { [unowned self] in arrived() }; w.extras = { [unowned self] in menu() }; Task { await sync() } }
+    /// The widgets have started. When an update or a restart ends them in the middle of a game, what you have played is kept and sent the next time.
+    func live(in w: Widget) {
+        w.arrived = { [unowned self] in arrived() }; w.extras = { [unowned self] in menu() }; Task { await sync() }
+        signal(SIGTERM, SIG_IGN); quit.setEventHandler { [unowned self] in stop(); exit(0) }; quit.resume()
+    }
     /// The pointer has come to the widget.
     func arrived() { if game == nil, end == nil, loaded < Date() - 300 { Task { await sync() } } }
 
