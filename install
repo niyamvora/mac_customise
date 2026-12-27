@@ -1,8 +1,27 @@
 #!/bin/zsh
-# Puts a theme on this Mac. `uninstall` takes it off again. Paste this into Terminal:
-#   git clone https://github.com/niyamvora/mac_customise.git ~/mac_customise; ~/mac_customise/install kamkhoi
+# Puts themes on this Mac. `uninstall` takes them off again. Paste this into Terminal:
+#   git clone https://github.com/niyamvora/mac_customise.git ~/mac_customise; ~/mac_customise/install
+#   install                                   the Themes app: see what each theme has, and mix them
+#   install kamkhoi                           everything of one theme
+#   install apps=kamakura wallpaper=kamkhoi   these parts of these themes, and the rest stays as it is
 cd "${0:A:h}/themes"
 themes=(*/macbook/theme(N:h:h))
-if (( $themes[(Ie)$1] )); then exec $1/macbook/theme install
-elif [[ $1 == off ]]; then exec ../uninstall all
-else echo "Which one? Type one of these after the command: $themes"; exit 2; fi
+[[ $1 != off ]] || exec ../uninstall all
+if (( $# && ! $themes[(Ie)$1] )); then
+  for a in "$@"; do
+    t=${a#*=} p=${a%%=*} has=()
+    [[ $a != *=* ]] || (( ! $themes[(Ie)$t] )) || has=(${=$($t/macbook/theme info | sed -n 's/^parts.//p')})
+    if (( $#has && ! $has[(Ie)$p] )); then echo "${(C)t} has no part called '$p'. It has: $has"; exit 2
+    elif (( ! $#has )); then echo "Which one? Type one of these after the command, or nothing for the Themes app: $themes"; exit 2; fi
+  done
+fi
+if ! xcrun --find swiftc &>/dev/null; then
+  xcode-select --install 2>/dev/null
+  echo "Apple's command line tools are missing. Click Install in the window that just opened. This goes on by itself once they are there."
+  until xcrun --find swiftc &>/dev/null; do sleep 5; done
+fi
+(( $# )) || exec ../app/make
+(( ! $themes[(Ie)$1] )) || exec $1/macbook/theme install
+bad=0
+for t in $themes; do its=(${${(M)@:#*=$t}%%=*}); (( ! $#its )) || $t/macbook/theme on $its || bad=1; done
+exit $bad

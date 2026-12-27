@@ -1,15 +1,16 @@
 # Tanaka: a Mac theme built from the level-crossing paintings
 
+    ~/Code/miniapp/mac/mac_customise/install                                 opens the Themes app, where you can also put on only parts of it
     ~/Code/miniapp/mac/mac_customise/install kamakura                        everything on
     ~/Code/miniapp/mac/mac_customise/uninstall                               asks what should go, and puts that back to how it was
     ~/Code/miniapp/mac/mac_customise/themes/kamakura/macbook/theme build     redraw after changing anything below
 
-To switch only one part, use `theme on` or `theme off` with its name: `wallpaper`, `folders`, `widgets`, `apps`, `desktop`, `code`, `terminal`.
+To switch only one part without the app, use `theme on` or `theme off` with its name: `wallpaper`, `folders`, `widgets`, `apps`, `desktop`, `code`, `terminal`.
 It asks for your password when it changes app icons, because App Store, Microsoft and Google apps need it.
 
 **Vending machine:** click the "Apps & folders" sign, or the machine in the painting. Esc or a click anywhere else closes it.
 **Bare wallpaper:** click to push the windows aside, click again to bring them back.
-**Sun switch on the weather sign:** click for the next painting. The next scheduled change (6:00, 11:00, 17:15, 19:30) puts it back on automatic.
+**Sun switch on the weather sign:** click for the next painting, and after the last one for your own pictures, if you have added some in the Themes app. The next scheduled change (6:00, 11:00, 17:15, 19:30) puts it back on automatic.
 **Trash:** click the blue bin.
 
 **Tram alarm:** the timetable sign under "Apps & folders".
@@ -30,7 +31,7 @@ It asks for your password when it changes app icons, because App Store, Microsof
 | VS Code file icons | What they look like: `../icons/files.py`. Which file gets which one: `../../../shared/vscode/fileicons.py`. Run that with `kamakura` before `build` |
 
 After `build`, run `theme on` with your desktop in front: macOS only changes the wallpaper of the screen you are on. App updates bring the original icon back; run `theme on apps` again.
-Drag widgets anywhere. Right-click one to hide it, to bring hidden ones back, or to reset their positions. They live on your first desktop only: on every screen, they would jump each time you come back from a full-screen app.
+Drag widgets anywhere. Right-click one to hide it, to bring hidden ones back, or to reset their positions. The Themes app can hide them too. They live on your first desktop only: on every screen, they would jump each time you come back from a full-screen app.
 
 Weather comes from open-meteo.com, which is sent a position rounded to about 11 km and nothing else about you.
 

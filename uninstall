@@ -4,17 +4,17 @@
 #   uninstall all             everything
 #   uninstall apps code       only these parts
 cd "${0:A:h}/themes"
-state=~/Library/"Application Support"/mac_customise
-typeset -A means=(apps "App icons" folders "Folder icons" wallpaper "Wallpaper" code "VS Code colours and file icons" terminal "Terminal colours" widgets "Widgets on the desktop" desktop "Clean desktop (your desktop icons come back)")
-order=(apps folders wallpaper code terminal widgets desktop)   # apps first, because they may need the password
-is_on() { local now=($state/on/*(N:t)); on=(${order:*now} ${now:|order}) }
+state=~/Library/"Application Support"/mac_customise app=~/Applications/Themes.app
+typeset -A means=(apps "App icons" folders "Folder icons" wallpaper "Wallpaper" code "VS Code colours and file icons" fonts "Fonts in VS Code" terminal "Terminal colours" widgets "Widgets on the desktop" desktop "Clean desktop (your desktop icons come back)" app "The Themes app")
+order=(apps folders widgets wallpaper code fonts terminal desktop app)   # apps first, because they may need the password
+is_on() { local now=($state/on/*(N:t)); [[ ! -d $app ]] || now+=(app); on=(${order:*now} ${now:|order}) }
 called() { local p; for p; do print -n -- "${means[$p]:-$p}"; [[ $p == ${@[-1]} ]] || print -n ", "; done }
 
 is_on; (( $#on )) || { echo "No theme is on."; exit 0 }
 go=() ask=("$@") every=$(( $#on + 1 ))
 if (( ! $# )); then
   echo "What should go?\n"
-  for i in {1..$#on}; do printf '  %d  %-44s %s\n' $i "${means[$on[i]]:-$on[i]}" "${(C)$(<$state/on/$on[i])}"; done
+  for i in {1..$#on}; do printf '  %d  %-44s %s\n' $i "${means[$on[i]]:-$on[i]}" "${(C)$(cat $state/on/$on[i] 2>/dev/null)}"; done
   printf '  %d  All of it\n\n' $every
 fi
 while (( ! $#go )); do
@@ -34,11 +34,14 @@ for t in */macbook/theme(N:h:h); do
   its=(); for p in ${on:*go}; do [[ "$(cat $state/on/$p 2>/dev/null)" != $t ]] || its+=($p); done
   (( ! $#its )) || $t/macbook/theme off $its
 done
+(( ! $go[(Ie)fonts] )) || ../shared/fonts.zsh off
+(( ! $go[(Ie)app] )) || { killall Themes 2>/dev/null; rm -rf $app; defaults delete local.mac-customise.themes 2>/dev/null; echo "the Themes app: gone" }
 is_on; left=(${on:*go})
 if (( $#left )); then echo "\nNot off yet: $(called $left). Run this again to finish."; exit 1
-elif (( $#on )); then echo "\nDone. Still on: $(called $on)."
+elif (( ${#on:#app} )); then echo "\nDone. Still on: $(called $on)."
 else
   for t in */macbook/theme(N); do $t forget; done
   rm -rf $state
-  echo "\nEverything is off, and nothing of it is left on this Mac except the folder with the themes: ${PWD:h}"
+  echo "\nEverything is off, and nothing of it is left on this Mac except ${on:+the Themes app and }the folder with the themes: ${PWD:h}"
+  [[ ! -d ~/Pictures/Themes ]] || echo "The pictures in ~/Pictures/Themes are yours, so they stay."
 fi

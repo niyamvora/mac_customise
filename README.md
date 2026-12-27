@@ -1,25 +1,45 @@
 # mac_customise
 
-Themes for a Mac. One line puts a theme on, one line takes it off again.
+Themes for a Mac, and an app to look at them and mix them.
 
-## Put a theme on your Mac
+## Start
 
 Open Terminal, paste this and press Return:
 
-    git clone https://github.com/niyamvora/mac_customise.git ~/mac_customise; ~/mac_customise/install kamkhoi
+    git clone https://github.com/niyamvora/mac_customise.git ~/mac_customise; ~/mac_customise/install
 
-Write `kamakura` instead of `kamkhoi` for the other theme. To switch later, run `~/mac_customise/install kamakura`: the old theme goes off by itself. To get the newest version, run `git -C ~/mac_customise pull` and install again.
+This builds the **Themes** app, puts it into the Applications folder of your home and opens it. The app needs macOS 14 or newer. To get the newest version, run `git -C ~/mac_customise pull` and then `~/mac_customise/install` again.
 
-It asks for everything at the start and then runs on its own. Kamkhoi takes about 15 seconds on an M5 Pro, Kamakura about a minute.
+- **See what a theme has.** Each theme has a page with its paintings, all its app and folder icons, its widgets, and its VS Code colours and file icons.
+- **Mix them.** Under "This Mac", pick each part on its own: the wallpaper of one theme, the app icons of another, VS Code dark or light, only the widgets you like. A small Mac shows how it will look. Nothing changes before you press **Put on this Mac**.
+- **Keep your own wallpaper.** It stays until you pick another one, and it comes back when you pick "Your own wallpaper". If you choose a new one in System Settings, that one is yours too, and no theme writes over it.
+- **Add your own pictures.** Drop them into the app, under Wallpaper. As "Your pictures" they are spread over the day. With a theme's wallpaper, the switch on the desktop goes through them too, after the theme's paintings. The app copies them to `Pictures/Themes`, and you can also put them there yourself.
+- **Choose the fonts in VS Code,** or add new ones. No theme ever changes them.
 
-- **Your Mac password**, for the icons of apps from the App Store and from installers. Nothing shows while you type it. Control-C skips it, and those apps stay as they are.
-- **Permission to change apps.** If macOS hasn't allowed Terminal to do that yet, the right settings page opens and the text tells you what to switch on.
+Three parts need your OK:
+
+- **App icons:** macOS wants you to switch on Themes once in its settings, under App Management. The app opens the right page. Apps from the App Store and from installers also need your Mac password. You can go on without it, and those apps stay as they are.
+- **Folder icons:** macOS asks whether Themes may open your Desktop, Documents and Downloads folders.
+- **Terminal colours:** macOS asks whether Themes may control Terminal.
+
+## Without the app
+
+    ~/mac_customise/install kamkhoi                           everything of one theme
+    ~/mac_customise/install apps=kamakura wallpaper=kamkhoi   only these parts, and the rest stays as it is
+
+The parts are `wallpaper`, `apps`, `folders`, `widgets` and `code`, and with Kamakura also `terminal` and `desktop`. A part of another theme goes off by itself.
+
+A whole theme asks for everything at the start and then runs on its own. Kamkhoi takes about 15 seconds on an M5 Pro, Kamakura about a minute. In Terminal, nothing shows while you type your password, and Control-C skips it.
 
 ## Take it off again
 
+In the app, open the menu "Take all of it from" and pick "Nothing: everything as it was". Or in Terminal:
+
     ~/mac_customise/uninstall
 
-It lists what is on and asks what should go: app icons, folder icons, wallpaper, widgets, VS Code colours, or all of it. Everything it takes off goes back to how it was before, and the rest stays. Keep the `mac_customise` folder until then, because the command is in it.
+It lists what is on and asks what should go: app icons, folder icons, wallpaper, widgets, VS Code colours, fonts, the app itself, or all of it. Everything it takes off goes back to how it was before, and the rest stays. Keep the `mac_customise` folder until then, because the app and the command need it.
+
+## The themes
 
 | Theme | What you get | Needs |
 |---|---|---|
@@ -28,22 +48,25 @@ It lists what is on and asks what should go: app icons, folder icons, wallpaper,
 
 Good to know:
 
-- Kamkhoi's sign hangs at the top left of the desktop. Click it for the next painting. The one you pick stays until the next change on the clock, and then the wallpaper follows the day again. Drag the sign wherever you like it.
+- Kamkhoi's sign hangs at the top left of the desktop. Click it for the next painting, and after the last one for your own pictures. The one you pick stays until the next change on the clock, and then the wallpaper follows the day again. Drag the sign wherever you like it.
 - This repo is private, so the first line only works on a Mac that is signed in to a GitHub account with access to it.
 - On a new Mac, macOS first offers to install its command line tools. Accept, wait until they are there, and paste the line again.
 - macOS only changes the wallpaper of the desktop in front. If you use several, go to each one and run `~/mac_customise/themes/kamkhoi/macbook/theme on wallpaper`. Widgets show on one desktop only.
-- When an app updates, it may get its old icon back. Run the install line again.
+- When an app updates, it may get its old icon back. In the Themes app, go to App icons and press "Put them on again".
 - Icons you chose yourself stay as they are. Apple's own apps, such as Safari, can't be changed. Folders inside other folders stay plain, apart from the ones listed in `shared/folders.txt`.
-- VS Code changes with the theme and starts with the dark colours. For the light ones, press Cmd+K, then Cmd+T, and pick Kamkhoi Day or Tanaka Day (Kamakura's). Your fonts stay as they are.
-- Folders on the Desktop are plain again after a restart? Google Drive seems to do that when it backs up your Desktop. Run `~/mac_customise/themes/kamkhoi/macbook/theme on folders`, or the same with `kamakura`.
+- VS Code changes with the theme and starts with the dark colours. The light ones are Kamkhoi Day and Tanaka Day (Kamakura's): pick them in the Themes app, or in VS Code with Cmd+K, then Cmd+T. Your fonts stay as they are.
+- VS Code finds a font that you have just added after you quit and reopen it.
+- Folders on the Desktop are plain again after a restart? Google Drive seems to do that when it backs up your Desktop. In the Themes app, go to Folder icons and press "Put them on again".
 - Finder and the Dock restart once at the end, so don't install or uninstall while Finder is copying files.
 
 ## What is where
 
 | Folder | What is in it |
 |---|---|
-| `install`, `uninstall` | Put a theme on, take it off again |
+| `install`, `uninstall` | Open the Themes app or put a theme on, take it off again |
+| `app` | The Themes app. It finds the themes in `themes` by itself and only runs the commands that are described here, so everything it does can be undone. `app/make check` tests it and draws its pages into `app/build/look` |
 | `shared` | What all themes use: the lists of apps and folders, the symbols, the drawing and wallpaper programs, the code behind desktop widgets, the VS Code file icons and their colour test in `vscode`, and `check.zsh`, which tries every install step in a pretend home |
+| `themes/yours` | Makes a wallpaper out of your own pictures |
 | `themes/kamkhoi` | Paintings, icon design, VS Code colours, and 50 finished app icons in `icons/mac` |
 | [`themes/kamakura/macbook`](themes/kamakura/macbook/README.md) | How to use and change Kamakura on the Mac |
 | `themes/kamakura/android` | One app with the icon pack and four widgets: station clock, battery tram, calendar, weather |

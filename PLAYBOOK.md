@@ -5,7 +5,7 @@ How we made Kamakura and Kamkhoi, written down so the next theme goes faster. Th
 - **Simple, like Kamkhoi:** four paintings that change with the time of day, a sign on the desktop that switches them, icons for apps and folders, and VS Code colours. Mac only. Follow "The short way" below.
 - **Full, like Kamakura:** also widgets, an app launcher, Terminal colours, and the phones. Follow stages 1 to 3.
 
-Both start as a copy. What all themes use is in `shared/` and isn't copied: the lists of apps and folders, the symbols, the drawing and wallpaper programs, the code behind desktop widgets, the list of VS Code file icons, and the installer.
+Both start as a copy. What all themes use is in `shared/` and isn't copied: the lists of apps and folders, the symbols, the drawing and wallpaper programs, the code behind desktop widgets, the list of VS Code file icons, and the installer. The Themes app in `app/` needs no change for a new theme: it lists every folder in `themes/` that has a `macbook/theme`.
 
 Checked on 26 December 2026 with macOS 26.6, a Galaxy S25 Ultra on One UI 9, and an iPhone simulator on iOS 26.5.
 
@@ -52,11 +52,11 @@ Change `harbor` to your theme's name, one lowercase word.
    ```
 
 2. Put four wide pictures (16:9, 2688 × 1512) in `harbor/pics/`. Four different scenes are fine.
-3. At the top of `harbor/macbook/theme`, give each picture its time and the part of it that shows: left edge, top edge, width. Leave Gemini's sparkle in the bottom right corner out. Put the same names and times in `phases` in `harbor/macbook/src/widgets.swift`; the build stops if they differ.
+3. At the top of `harbor/macbook/theme`, write in `about` what the theme is, in a few words for the Themes app. Then give each picture its time and the part of it that shows: left edge, top edge, width. Leave Gemini's sparkle in the bottom right corner out. Put the same names and times in `phases` in `harbor/macbook/src/widgets.swift`; the build stops if they differ.
 4. Redraw `harbor/icons/look.swift`: `palette` has the colours, `appIcon` draws an app, `folderIcon` and `pattern` draw the folders, and `extras` has the pictures for the sign on the desktop. Take the colours from the pictures. The sign itself is `WindowSign` in `widgets.swift`. For a theme without one, take `widgets` out of `parts` and keep only `mkdir`, `pictures` and the first `wait` loop in `build`.
 5. Change the colours in `harbor/macbook/vscode/themes/night.json` and `day.json`, and nothing else in there, so that fonts stay as they are. Redraw the file icons in `harbor/icons/files.py`. Then run `python3 ../shared/vscode/fileicons.py harbor` and `python3 ../shared/vscode/eyes.py harbor`; the second one needs 90 or more on every line. For a theme without VS Code colours, take `code` out of `parts` and `vsix` out of `build`.
 6. Run `harbor/macbook/theme build` and look at the icons in `harbor/macbook/build/icons` and the sign in `harbor/macbook/build/preview`. Look at the icons small too, about 60 pixels, as they are in the Dock.
-7. Put it on with `../install harbor`. It takes over from the theme that is on.
+7. Run `../install` and look at the theme's page in the Themes app: paintings, every icon, the sign, VS Code. Put it on from there, or with `../install harbor`. It takes over from the theme that is on.
 
 ## Stage 1: paintings, colours, icons
 
@@ -157,6 +157,7 @@ Then run `python3 ../../shared/vscode/eyes.py harbor`. It scores the VS Code col
 
 | What | Where |
 |---|---|
+| What the theme is, in a few words for the Themes app | `about` at the top of `macbook/theme` |
 | Times of day (6:00, 11:00, 17:15, 19:30) | `paintings` at the top of `macbook/theme`, `phases` in `macbook/src/widgets.swift`, `STARTS` in `android/src/Widget.java`, and the iPhone shortcuts |
 | Part of the painting the Mac shows | `part` at the top of `macbook/theme` |
 | Clickable objects in the painting | The two `hotspot(…)` lines in `macbook/src/widgets.swift`. Across: (painting pixel − 150) × 0.65. Down: painting pixel × 0.65 |
@@ -200,7 +201,7 @@ cd ~/Code/miniapp/mac/mac_customise
 ./install harbor
 ```
 
-It asks for your password first, because 18 apps such as WhatsApp and Word need it. Then it builds everything and takes over from the theme that is on. To change one part only, run `themes/harbor/macbook/theme on` with its name: `wallpaper`, `folders`, `widgets`, `apps`, `desktop`, `code` or `terminal`.
+It asks for your password first, because 18 apps such as WhatsApp and Word need it. Then it builds everything and takes over from the theme that is on. To change one part only, use the Themes app (`./install` without a name), or run `./install wallpaper=harbor`. The parts are `wallpaper`, `folders`, `widgets`, `apps`, `desktop`, `code` and `terminal`.
 
 Then:
 
@@ -280,8 +281,9 @@ Hold the Lock Screen > Customize, and pick a clock font and colour by hand. Its 
 
 - [ ] On the Mac, click the sun switch through all four paintings: slow fade, no jump, signs readable on each.
 - [ ] The launcher opens from its sign and from the painting, and closes on a click anywhere.
+- [ ] In the Themes app, the theme's page shows everything it has, and nothing on it is empty.
 - [ ] `./uninstall` with "All of it" puts everything back, and `./install harbor` brings it all on again.
-- [ ] After a change in `shared/`: `shared/check.zsh` says "all ok". It installs, switches and removes themes in a pretend home, in about half a minute.
+- [ ] After a change in `shared/` or `app/`: `shared/check.zsh` says "all ok". It installs, mixes and removes themes and uses the Themes app in a pretend home, in about a minute. `app/make check` is quicker, only tests the app, and draws its pages into `app/build/look`, without opening a window.
 - [ ] `python3 shared/vscode/eyes.py harbor` gives every line 90 or more.
 - [ ] Lock each phone and look at the real lock screen, not only the editor.
 - [ ] No old icons are left on the first home screen page, in the folders or in the Dock.
@@ -294,7 +296,9 @@ Hold the Lock Screen > Customize, and pick a clock font and colour by hand. Its 
 Follow them for every theme unless you say otherwise.
 
 - Never move Desktop folders. The launcher only points at them.
-- Never change VS Code fonts or sizes. Its background stays very dark, and its colours stay soft on the eyes: `eyes.py` must pass. It keeps its colours when you switch to a theme without its own.
+- Your own wallpaper is yours: nothing writes over it unless you pick another one. Pictures you add join the ones that the switch on the desktop goes through.
+- No theme changes VS Code fonts or sizes. Only you do, in the Themes app. VS Code's background stays very dark, and its colours stay soft on the eyes: `eyes.py` must pass. It keeps its colours when you switch to a theme without its own.
+- The icon of the Themes app takes nothing from the themes, because there will be more of them. It is drawn in `app/icon.swift`.
 - Icons go on the main folders and on the folders on your Desktop. Folders inside them stay plain for now, unless `shared/folders.txt` lists them.
 - The Dock stays visible. The launcher opens from a sign on the desktop, not a keyboard shortcut.
 - One place in four lights changes with a slow fade: no ring, no slide. Four different scenes change at once.
@@ -313,6 +317,8 @@ Follow them for every theme unless you say otherwise.
 | **Mac:** "Run this without sudo" | Leave `sudo` out. It asks for your password by itself |
 | **Mac:** folders still show the old icons | Finder goes on showing the icons it knows. Run `killall Finder` |
 | **Mac:** Desktop folders are plain again after a restart | Google Drive seems to take the icons off when it starts, if it backs up your Desktop. Run `theme on folders` |
+| **Mac:** the Themes app says "The themes are gone" | The project folder was moved. Run `install` in it once more |
+| **Mac:** the Themes app says "Something did not work" | Press "What happened?" for the text that Terminal would have shown |
 | **Mac:** a locker won't open | The folder was moved. Update its path in `shared/folders.txt`, then `theme build` and `theme on widgets` |
 | **Mac:** 1Password stops talking to the browser | The new app icons may be the cause (not tested). Run `theme off apps` |
 | **Android:** the app won't install over the old one | It was signed on another computer. Uninstall the old one first, and keep a copy of `~/.android/debug.keystore` |

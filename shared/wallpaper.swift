@@ -40,7 +40,7 @@ func write(_ images: [CGImage], _ meta: CGImageMetadata? = nil, to file: String)
 }
 
 switch (args.first, args.count) {
-case ("build", 5...):
+case ("build", 4...):
     let blend = Int(args[2])!, steps = blend > 0 ? 4 : 1   // three mixtures, then the painting itself
     let stops = args[3...].map { a in let p = a.split(separator: "=", maxSplits: 1), t = p[0].split(separator: ":").map { Int($0)! }; return (minute: t[0] * 60 + t[1], art: load(String(p[1]))) }
     precondition(zip(stops, stops.dropFirst()).allSatisfy { $0.minute < $1.minute } && stops[0].minute >= blend && stops.last!.minute < 1440, "the times have to run from morning to night")
@@ -60,7 +60,7 @@ case ("build", 5...):
     let meta = CGImageMetadataCreateMutable()
     CGImageMetadataRegisterNamespaceForPrefix(meta, "http://ns.apple.com/namespace/1.0/" as CFString, "apple_desktop" as CFString, nil)
     CGImageMetadataSetValueWithPath(meta, nil, "apple_desktop:h24" as CFString, plist.base64EncodedString() as CFString)
-    write(images, meta, to: args[1])
+    write(images, images.count > 1 ? meta : nil, to: args[1])   // a single picture has no times
     print("\(images.count) frames -> \(args[1])")
 case ("still", 3): let art = load(args[2]); write([frame(art, art, 1)], to: args[1])
 case ("now", 1): print(NSScreen.main.flatMap { ws.desktopImageURL(for: $0)?.path } ?? "")

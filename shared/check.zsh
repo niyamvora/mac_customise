@@ -1,8 +1,8 @@
 #!/bin/zsh
 # Installs, switches and removes themes in a pretend home with pretend apps, and looks at the result.
-# macOS itself keeps it from writing to your real home and apps. Takes about half a minute.
-# usage: shared/check.zsh [fresh] [switch] [mix] [yours] [copy] [refused]        no name = all of them, side by side
-(( $# )) || set -- fresh switch mix yours copy refused
+# macOS itself keeps it from writing to your real home and apps. Takes about a minute.
+# usage: shared/check.zsh [fresh] [switch] [mix] [yours] [app] [copy] [refused]        no name = all of them, side by side
+(( $# )) || set -- fresh switch mix yours app copy refused
 if [[ -z $CHECK ]]; then
   pids=() bad=0
   for s in $@; do CHECK=$(mktemp -d) sandbox-exec -p "(version 1)(allow default)(deny file-write* (subpath \"$HOME\") (subpath \"/Applications\"))" ${0:A} $s & pids+=($!); done
@@ -15,7 +15,8 @@ repo=${0:A:h:h} here=$CHECK/repo; export HOME=$CHECK/home CFFIXED_USER_HOME=$CHE
 mkdir -p $CHECK/{bin,cache,Applications} $HOME/{Desktop,Documents,Downloads,Pictures}
 cp -cRp $repo $here 2>/dev/null || cp -Rp $repo $here
 # the scripts see the pretend apps, and a pretend desktop picture
-perl -i -pe 's{(?<![~\w])/Applications}{$ENV{CHECK}/Applications}g; s{build/wallpaper-bin (set|now)}{wallpaper $1}g' $here/shared/{theme.zsh,code.zsh,icons.swift} $here/themes/*/macbook/theme
+perl -i -pe 's{(?<![~\w])/Applications}{$ENV{CHECK}/Applications}g; s{build/wallpaper-bin (set|now)}{wallpaper $1}g' $here/shared/{theme.zsh,code.zsh,icons.swift} $here/themes/*/macbook/theme $here/app/*.swift
+perl -i -pe 's{NSScreen\S*flatMap \{ NSWorkspace\.shared\.desktopImageURL\(for: \$0\) \}}{URL(fileURLWithPath: text(URL(fileURLWithPath: "$ENV{CHECK}/picture")))}; s{a\[\.ownerAccountID\] as\? Int}{u.path.hasSuffix("Google Chrome.app") ? 0 : a[.ownerAccountID] as? Int}' $here/app/model.swift
 # as if Google Chrome belonged to the administrator, so that it asks for the password
 perl -i -pe 's{/\*\.app\(N/\^U\)}{/Google\\ Chrome.app(N)}' $here/shared/theme.zsh
 perl -i -pe 's{a\[\.ownerAccountID\] as\? Int}{path.hasSuffix("Google Chrome.app") ? 0 : a[.ownerAccountID] as? Int}; s{getuid\(\) == 0 \?}{ProcessInfo.processInfo.environment["SUDO_UID"] != nil ?}' $here/shared/icons.swift
@@ -26,7 +27,7 @@ cat > $CHECK/bin/stub <<'E'
 print -r -- "${0:t} $*" >> $CHECK/log
 case ${0:t} in
   wallpaper) if [[ $1 == set ]]; then print -rn -- $2 > $CHECK/picture; else cat $CHECK/picture; fi ;;
-  sudo) [[ $REFUSE != password ]] || exit 1; [[ $1 != -n || $2 == -v ]] || { shift; SUDO_UID=$UID exec "$@" } ;;
+  sudo) [[ $REFUSE != password ]] || exit 1; if [[ $1 == -S ]]; then read -r p; [[ $p == right ]] || exit 1; elif [[ $1 == -n && $2 != -v ]]; then shift; SUDO_UID=$UID exec "$@"; fi ;;
   getconf) echo $CHECK/cache/ ;;
   sleep) (( $1 < 10 )) || exec /bin/sleep $1 ;;   # short ones wait for the real apps, long ones hold back a loop
   code) case $1 in --install-extension) mkdir -p $HOME/.vscode/extensions/local.$2:t:r-1.0.0 ;; --uninstall-extension) rm -r $HOME/.vscode/extensions/$2-1.0.0 ;; esac ;;
@@ -104,6 +105,10 @@ yours)
   ok "one that the sign brought up counts as ours" 'print -rn $yours/third.JPG > $CHECK/picture && run wallpaper=kamkhoi && [[ $(<$state/previous-wallpaper) == $CHECK/before.png ]]'
   ok "a wallpaper from before there were notes gets one" 'd=$HOME/Library/"Application Support"/Kamkhoi; print -r -- $(<$CHECK/picture) > $d/wallpaper; rm $state/wallpaper; run widgets=kamakura && [[ "$(head -1 $state/wallpaper)" == kamkhoi && ! -e $d/wallpaper && $(<$state/previous-wallpaper) == $CHECK/before.png ]]'
   ok "uninstall all puts everything back and leaves nothing but your pictures" 'remove all && clean && [[ $(print -l $yours/* | wc -l) -eq 3 ]]' ;;
+app)   # what its buttons do is at the end of app/app.swift, in `trial`
+  ok "the Themes app puts a mixture with your own picture on, and takes all of it off again" '$here/app/make check >> $CHECK/out 2>&1 && clean && grep -q "^sudo -S" $CHECK/log'
+  ok "install without a name puts the app into your home and opens it" 'run && [[ -x $HOME/Applications/Themes.app/Contents/MacOS/Themes ]] && grep -q "^open .*Themes.app" $CHECK/log'
+  ok "uninstall takes it off again" '[[ -d $HOME/Applications/Themes.app ]] && print 1 | remove && clean' ;;
 copy)   # a new theme made the way PLAYBOOK.md says
   cd $here/themes; name=harbor
   rsync -a --exclude build --exclude '*.apk' --exclude .DS_Store kamakura/ $name/
@@ -123,5 +128,5 @@ refused)
   ok "uninstall all puts everything back and leaves nothing" 'remove all && clean' ;;
 *) echo "no check called '$1'"; exit 2 ;;
 esac
-(( ! bad )) || echo "  what it said: $CHECK/out"
+if (( bad )); then echo "  what it said: $CHECK/out"; else cd /; chmod -R u+w "${CHECK:?}"; rm -rf "${CHECK:?}"; fi   # half a gigabyte each
 exit $bad

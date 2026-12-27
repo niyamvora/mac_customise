@@ -1,0 +1,33 @@
+#!/bin/zsh
+# Builds the Themes app, puts it into ~/Applications and opens it. `make check` only builds and tests it: the pages it draws of itself are then in build/look.
+cd "${0:A:h}"; set -e
+id=local.mac-customise.themes app=~/Applications/Themes.app c=build/Themes.app/Contents
+(( ${$(sw_vers -productVersion)%%.*} >= 14 )) || { echo "The Themes app needs macOS 14 or newer. This works without it: install <theme>"; exit 1 }
+
+echo "Building the Themes app…"
+rm -rf build/Themes.app; mkdir -p $c/{MacOS,Resources}
+[[ $1 == check ]] && how=-Onone || how=-O   # compiles in a third of the time, and nothing in here is slow without it
+swiftc $how -parse-as-library -target $(uname -m)-apple-macos14.0 *.swift -o $c/MacOS/Themes
+plutil -create xml1 $c/Info.plist
+folder="Puts the icon of a theme on this folder and on the folders in it."
+for kv in CFBundleIdentifier=$id CFBundleName=Themes CFBundleExecutable=Themes CFBundlePackageType=APPL CFBundleShortVersionString=1.0 CFBundleIconFile=icon LSMinimumSystemVersion=14.0 LSApplicationCategoryType=public.app-category.utilities \
+  Repo=${PWD:h} NSDesktopFolderUsageDescription=$folder NSDocumentsFolderUsageDescription=$folder NSDownloadsFolderUsageDescription=$folder "NSAppleEventsUsageDescription=Gives Terminal the colours of a theme."; do
+  plutil -insert ${kv%%=*} -string ${kv#*=} $c/Info.plist
+done
+plutil -insert NSHighResolutionCapable -bool true $c/Info.plist
+
+if [[ $1 == check ]]; then
+  rm -rf build/look; $c/MacOS/Themes --check & pids=($!)
+  for l in dark light; do $c/MacOS/Themes --look build/look $l & pids+=($!); done
+  for p in $pids; do wait $p; done; exit
+fi
+rm -rf build/icon.iconset; mkdir -p build/icon.iconset
+$c/MacOS/Themes --icon build/icon.png
+for s in 16 32 128 256 512; do sips -z $s $s build/icon.png --out build/icon.iconset/icon_${s}x$s.png; sips -z $(( s * 2 )) $(( s * 2 )) build/icon.png --out build/icon.iconset/icon_${s}x$s@2x.png; done >/dev/null
+iconutil -c icns build/icon.iconset -o $c/Resources/icon.icns
+codesign --force --sign - -r="designated => identifier \"$id\"" build/Themes.app 2>/dev/null   # a fixed identity rule, so macOS keeps the permissions you grant when it is built again
+
+killall Themes 2>/dev/null && sleep 1 || true
+mkdir -p ${app:h}; rm -rf $app; ditto build/Themes.app $app
+open $app
+echo "The Themes app is open. It is in the Applications folder of your home: $app"
