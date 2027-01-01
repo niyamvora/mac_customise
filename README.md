@@ -45,7 +45,7 @@ A whole theme asks for everything at the start and then runs on its own. Kamkhoi
 
 ## Take it off again
 
-In the app, open the menu "Take all of it from" and pick "Nothing: everything as it was". To be rid of the app too, pick "Remove Themes from this Mac…" there: it puts everything back first. Don't just drag the app to the Trash, because the wallpaper, icons and widgets would stay. Or in Terminal:
+In the app, press **Remove theme** at the bottom right. Your wallpaper, icons, folders and colours go back to how they were before, and the widgets go. Your own pictures and fonts stay. If you have picked something and not put it on yet, press "Undo" first, and the button is there. To be rid of the app too, open the menu "Take all of it from" under "This Mac" and pick "Remove Themes from this Mac…": it puts everything back first. Don't just drag the app to the Trash, because the wallpaper, icons and widgets would stay. Or in Terminal:
 
     ~/mac_customise/uninstall
 
@@ -66,7 +66,8 @@ Good to know:
 - This repo is private, so for now the download and the line for Terminal only work for GitHub accounts with access to it.
 - If you build it yourself on a new Mac, macOS first offers to install its command line tools. Accept, wait until they are there, and paste the line again.
 - macOS only changes the wallpaper of the desktop in front. If you use several (Spaces), go to each one, open Wallpaper in the Themes app and press "Put it on again". Widgets show on one desktop only.
-- When an app updates, it may get its old icon back. In the Themes app, go to App icons and press "Put them on again".
+- Widgets closed, or icons gone? Press **Refresh** at the bottom right of the Themes app: everything that is on goes on once more. Widgets that you have hidden stay hidden, unless you have hidden all of them.
+- When an app updates, it may get its old icon back. Refresh helps here too, or for the app icons alone, go to App icons and press "Put them on again".
 - Icons you chose yourself stay as they are. Apple's own apps, such as Safari, can't be changed. Folders inside other folders stay plain, apart from the ones listed in `shared/folders.txt`.
 - VS Code changes with the theme and starts with the dark colours. The light ones are Kamkhoi Day and Tanaka Day (Kamakura's): pick them in the Themes app, or in VS Code with Cmd+K, then Cmd+T. Your fonts stay as they are.
 - VS Code finds a font that you have just added after you quit and reopen it.

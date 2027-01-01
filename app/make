@@ -4,7 +4,7 @@
 #   make check     only builds and tests it. The pages it draws of itself are then in build/look
 #   make bundle    only builds it, for app/dmg
 cd "${0:A:h}"; set -e
-version=1.1 id=local.mac-customise.themes c=build/Themes.app/Contents
+version=1.2 id=local.mac-customise.themes c=build/Themes.app/Contents
 app=/Applications/Themes.app old=~/Applications/Themes.app; [[ -w ${app:h} ]] || { app=$old old= }   # where every app is. An account that may not write there has a folder of its own
 (( ${$(sw_vers -productVersion)%%.*} >= 14 )) || { echo "The Themes app needs macOS 14 or newer. This works without it: install <theme>"; exit 1 }
 [[ -n $1 || ! -t 0 ]] || ../shared/password.zsh || true   # now, and then never again

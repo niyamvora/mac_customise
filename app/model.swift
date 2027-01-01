@@ -180,6 +180,7 @@ func copy(_ file: URL, into folder: URL) throws -> URL {
     @Published var changing = false   // it is one that changes this Mac, so the app has to stay until it is through
     @Published var done = false
     @Published var asking = false   // whether this app may change other apps
+    @Published var removing = false   // whether you really want the theme off
     @Published var leaving = false   // whether you really want to be rid of it
     @Published var news: [String] = []   // what is newer on GitHub
     @Published private(set) var loaded = false
@@ -238,7 +239,7 @@ func copy(_ file: URL, into folder: URL) throws -> URL {
     /// Your own wallpaper: the one on the desktop, or the one from before a theme.
     var own: URL? {
         let before = text(state.appending(path: "previous-wallpaper")).trimmingCharacters(in: .whitespacesAndNewlines)
-        let u = now.on[.wallpaper] == nil ? desktopPicture : before.isEmpty ? nil : URL(fileURLWithPath: before)
+        let u = now.on[.wallpaper] == nil ? desktopPicture : before.isEmpty || URL(fileURLWithPath: before).resolvingSymlinksInPath().path.hasPrefix(repo.appending(path: "themes").resolvingSymlinksInPath().path + "/") ? nil : URL(fileURLWithPath: before)   // a theme's painting is not yours, see `off-wallpaper` in shared/theme.zsh
         let asks = ["Desktop", "Documents", "Downloads", "Library/Mobile Documents"].map { URL.homeDirectory.appending(path: $0).path + "/" } + ["/Volumes/"]   // macOS would ask you about these, only for a small picture
         return u.flatMap { u in asks.contains { u.path.hasPrefix($0) } || !files.fileExists(atPath: u.path) ? nil : u }
     }
@@ -297,6 +298,14 @@ func copy(_ file: URL, into folder: URL) throws -> URL {
         }
     }
     func again(_ p: Part) { again.insert(p); putOn() }
+    /// Everything that is on goes on once more, for what has closed or got lost. Widgets that you have hidden stay hidden, unless that is all of them: then it looks as if they had closed.
+    func renew() {
+        again = Set(now.on.keys)
+        if let t = theme(now.on[.widgets]), t.widgets.allSatisfy({ now.hidden[t.id, default: []].contains($0.id) }) { pick.hidden[t.id] = [] }
+        putOn()
+    }
+    /// Takes all themes off. Your own pictures and fonts belong to none, so they stay.
+    func takeOff() { pick.on = pick.on.filter { $0.value == "yours" }; putOn() }
     func skipApps() { asking = false; pick.take(.apps, from: now); again.remove(.apps); putOn() }
     /// Back from System Settings.
     func cameBack() { if asking, Model.mayChangeApps() { asking = false; putOn() } else if busy == nil, loaded { Task { await refresh() } } }

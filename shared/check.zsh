@@ -106,6 +106,7 @@ yours)
   ok "one you choose yourself stays too, whatever goes off" 'run wallpaper=kamkhoi widgets=kamkhoi && print -rn $mine > $CHECK/picture && remove widgets && remove wallpaper && [[ $(<$CHECK/picture) == $mine && -z "$(on)" ]]'
   ok "and comes back after the next theme" 'run wallpaper=kamkhoi && print -rn $mine > $CHECK/picture && run wallpaper=kamakura && [[ $(<$CHECK/picture) == */tanaka-*.heic ]] && remove wallpaper && [[ $(<$CHECK/picture) == $mine ]]'
   ok "one that a theme has left on another Space is not yours, and does not take the place of yours" 'run wallpaper=kamkhoi && left=$(<$CHECK/picture) && run wallpaper=kamakura && print -rn $left > $CHECK/picture && run wallpaper=kamakura && [[ $(<$CHECK/picture) == */tanaka-*.heic ]] && print -rn $left > $CHECK/picture && remove wallpaper && [[ $(<$CHECK/picture) == $mine ]]'
+  ok "a theme's painting that was there before is not yours either: then the one of macOS comes back" 'print -rn $here/themes/kamakura/pic/general.png > $CHECK/picture && run wallpaper=kamkhoi && remove wallpaper && [[ $(<$CHECK/picture) == $(readlink -f /System/Library/CoreServices/DefaultDesktop.heic) ]]'
   print -rn -- $CHECK/before.png > $CHECK/picture
   ok "without pictures of your own there is no wallpaper of them" '! run wallpaper=yours && [[ "$(tail -1 $CHECK/out)" == "There are no pictures"* ]] && remove; clean'
   mkdir $yours; for p in morning night; do sips -s format jpeg -Z 900 $here/themes/kamkhoi/pics/$p.png --out "$yours/my $p@2x=1.jpg" >/dev/null; done; cp $yours/*night* $CHECK/third.jpg

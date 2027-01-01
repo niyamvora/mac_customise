@@ -88,7 +88,7 @@ on-wallpaper() {
 }
 off-wallpaper() {
   local old=$(cat $state/previous-wallpaper 2>/dev/null)
-  [[ -f $old ]] || old=$(readlink -f /System/Library/CoreServices/DefaultDesktop.heic)   # moved or deleted since, so take the one that macOS came with
+  [[ -f $old && ${old:A} != ${PWD:A:h:h}/* ]] || old=$(readlink -f /System/Library/CoreServices/DefaultDesktop.heic)   # moved or deleted since, or a theme's own painting that somebody had put there by hand, so take the one that macOS came with
   ! ours || build/wallpaper-bin set $old || { stuck=1; echo "wallpaper: not changed. Go to your desktop and try again"; return 0 }
   rm -f $state/wallpaper; echo "wallpaper: off"; moved=1
 }

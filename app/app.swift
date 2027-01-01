@@ -1,4 +1,4 @@
-// The Themes app: its window. Everything you click here is only picked, and nothing changes on the Mac before "Put on this Mac".
+// The Themes app: its window. What you click here is only picked, and nothing changes on the Mac before "Put on this Mac". Only "Refresh", "Remove theme" and the "again" buttons act at once.
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -39,6 +39,7 @@ struct Root: View {
                 Page(page: page, part: $part, hour: $hour).safeAreaInset(edge: .bottom, spacing: 0) { Bar() }
             }
         }.sheet(isPresented: $model.asking) { Permission() }
+            .confirmationDialog("Remove the theme?", isPresented: $model.removing) { Button("Remove theme", role: .destructive) { model.takeOff() } } message: { Text("Your wallpaper, app icons, folders and colours go back to how they were before. The widgets go too, and forget their places and your Practice sign-in. Pictures and fonts of your own stay. You can put a theme on again whenever you like.") }
             .confirmationDialog("Take everything off and remove Themes?", isPresented: $model.leaving) { Button("Remove", role: .destructive) { model.leave() } } message: { Text("Your Mac goes back to how it was before, and the app goes to the Trash. Your own pictures in Pictures › Themes stay.") }
     }
 }
@@ -92,12 +93,12 @@ struct News: View {
         }.padding(12).frame(maxWidth: .infinity, alignment: .leading).background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
     }
 }
-/// What is about to change, and what a script is doing.
+/// What is about to change, and what a script is doing. Otherwise what is on, with the buttons to bring it back and to take it off.
 struct Bar: View {
     @EnvironmentObject var model: Model
     @State private var details = false
     var body: some View {
-        let list = model.changes
+        let list = model.changes, on = model.shown.filter { model.now.on.values.contains($0.id) }.map(\.title).joined(separator: ", ")
         Group {
             if let busy = model.busy { HStack(spacing: 12) { ProgressView().controlSize(.small); Text(busy).lineLimit(1).truncationMode(.middle).contentTransition(.opacity); Spacer() } }
             else if let t = model.trouble {
@@ -116,8 +117,14 @@ struct Bar: View {
                     Button("Put on this Mac") { model.putOn() }.buttonStyle(.borderedProminent).keyboardShortcut(.return, modifiers: .command).help("⌘ Return")   // not Return alone, which also ends a search for a font
                 }.controlSize(.large)
             } else if model.done { HStack(spacing: 10) { Image(systemName: "checkmark.circle.fill").foregroundStyle(.green); Text("Done. Your Mac has what you picked."); Spacer() } }
+            else if !on.isEmpty {
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 2) { Text("On now: \(on)").fontWeight(.medium); Text("Widgets or icons gone? Refresh brings them back. Finder and the Dock start again for a moment.").font(.callout).foregroundStyle(.secondary) }.lineLimit(2)
+                    Spacer(); Button("Refresh", systemImage: "arrow.clockwise") { model.renew() }; Button("Remove theme", systemImage: "arrow.uturn.backward") { model.removing = true }
+                }.controlSize(.large)
+            }
         }.padding(.horizontal, 22).padding(.vertical, 13).frame(maxWidth: .infinity).background(.bar).overlay(alignment: .top) { Color(nsColor: .separatorColor).frame(height: 1) }
-            .opacity(model.busy != nil || model.trouble != nil || !list.isEmpty || model.done ? 1 : 0)
+            .opacity(model.busy != nil || model.trouble != nil || !list.isEmpty || model.done || !on.isEmpty ? 1 : 0)
     }
 }
 
@@ -498,8 +505,8 @@ func need(_ ok: Bool, _ why: String) { if !ok { print("check failed: \(why)"); e
 /// In the pretend home of shared/check.zsh: puts a mixture on, as the button does, and takes it off again.
 @MainActor func trial(_ model: Model) async {
     func until(_ what: String, _ ok: () -> Bool) async { for _ in 0..<1200 { if ok() { return }; try? await Task.sleep(for: .milliseconds(100)) }; need(false, "\(what): not done after two minutes") }
-    func put(_ what: String) async {
-        model.putOn(); need(!model.asking, "\(what): it thinks that it may not change apps"); await until(what) { !model.changing }
+    func put(_ what: String, by button: (() -> Void)? = nil) async {
+        if let button { button() } else { model.putOn() }; need(!model.asking, "\(what): it thinks that it may not change apps"); await until(what) { !model.changing }
         need(model.trouble == nil && model.changes.isEmpty, "\(what): \(model.changes) not on. \(model.trouble ?? "")")
     }
     let first = model.shown.first!, last = model.shown.last!, picture = files.temporaryDirectory.appending(path: "sea.png"); try? files.copyItem(at: last.paintings[0].file, to: picture)
@@ -509,6 +516,11 @@ func need(_ ok: Bool, _ why: String) { if !ok { print("check failed: \(why)"); e
     await put("a mixture"); need(model.now.on == [.wallpaper: "yours", .apps: last.id, .folders: last.id, .widgets: last.id, .code: first.id, .fonts: "yours"] && model.now.look == first.looks.last!.id && model.now.fonts.code == "Menlo", "the mixture is not on: \(model.now)")
     try? files.removeItem(at: model.pictures[0]); try? files.copyItem(at: picture, to: yourFolder.appending(path: "other.png")); await model.refresh()
     need(model.changes == [.wallpaper], "other pictures should be offered as a change"); await put("other pictures")
+    let was = model.now, agent = URL.libraryDirectory.appending(path: "LaunchAgents/\(last.widgetsID).plist"); need(files.fileExists(atPath: agent.path), "the widgets have no \(agent.path)"); try? files.removeItem(at: agent)
+    model.now.hidden[last.id] = Set(last.widgets.map(\.id)); model.pick = model.now   // as if all of them had been hidden
+    await put("Refresh") { model.renew(); need(model.pick.hidden[last.id] == [], "Refresh should show the widgets if all of them are hidden") }
+    need(model.now == was && files.fileExists(atPath: agent.path), "Refresh should bring the widgets back and change nothing else: \(model.now)")
+    await put("Remove theme") { model.takeOff() }; need(model.now.on == [.wallpaper: "yours", .fonts: "yours"], "Remove theme should only leave your own pictures and fonts: \(model.now.on)")
     model.pick.on = [:]; await put("everything off"); need(model.now.on.isEmpty, "still on: \(model.now.on)")
 }
 /// `--look <folder> dark|light` draws every page into the folder. Nothing shows on the screen.
@@ -528,10 +540,11 @@ func need(_ ok: Bool, _ why: String) { if !ok { print("check failed: \(why)"); e
         for p in Part.allCases { await shot("mac-\(p.rawValue)", 1240, 1000, page("mac", p)) }
         for t in model.shown { await shot("theme-\(t.id)", 1240, 3500, page(t.id, .wallpaper)) }
         // the line at the bottom in all its states, the question, and what is new
-        let bars = (0..<4).map { _ in let m = Model(); m.themes = model.themes; m.now = model.now; m.pick = model.now; return m }
+        let bars = (0..<5).map { _ in let m = Model(); m.themes = model.themes; m.now = model.now; m.pick = model.now; return m }
         bars[0].pick.takeAll(of: model.shown.last!); bars[0].pick.on[.wallpaper] = nil; bars[1].busy = "wallpaper: on"; bars[2].trouble = "one line\nand another"; bars[3].done = true
+        bars[4].now.on = [.widgets: model.shown.first!.id]; bars[4].pick = bars[4].now
         model.news = ["Kamkhoi: VS Code colours for night and day, and file icons with a pup in every folder", "The widgets use less power", "A third one"]
-        await shot("bar", 1000, 900, HStack(alignment: .top, spacing: 30) { Sidebar(page: .constant("mac")).frame(width: 220); VStack(spacing: 30) { ForEach(0..<4) { Bar().environmentObject(bars[$0]) }; Permission() } }.environmentObject(model))
+        await shot("bar", 1000, 900, HStack(alignment: .top, spacing: 30) { Sidebar(page: .constant("mac")).frame(width: 220); VStack(spacing: 30) { ForEach(0..<5) { Bar().environmentObject(bars[$0]) }; Permission() } }.environmentObject(model))
         exit(0)
     }
     app.run()

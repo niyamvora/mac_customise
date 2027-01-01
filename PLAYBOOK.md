@@ -340,6 +340,7 @@ Follow them for every theme unless you say otherwise.
 
 | What you see | Why, and what to do |
 |---|---|
+| **Mac:** the widgets are gone | They were hidden, or their app has stopped. Press "Refresh" at the bottom of the Themes app, or run `theme on widgets` |
 | **Mac:** an app has its old icon again | The app updated. Run `theme on apps` again |
 | **Mac:** the Dock shows old icons | It keeps its own copies. `theme on apps` clears them |
 | **Mac:** the Dock covers a full-screen window | It was restarted. Switch to another Space and back |
